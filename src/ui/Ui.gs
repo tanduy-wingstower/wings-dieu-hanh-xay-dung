@@ -1,10 +1,11 @@
 /* Wings Tower · Điều hành xây dựng — PHẦN GIAO DIỆN (Apps Script).
  * Chạy dưới tài khoản của chính người dùng, chỉ xin quyền: biết email + gọi ra ngoài.
  * Không đọc Sheet. Mọi dữ liệu đi qua phần DỮ LIỆU (DataApi.gs), kèm mã đăng nhập Google của người dùng.
- * Script Properties cần có: DATA_URL (đường dẫn web app phần dữ liệu), API_KEY (giống phần dữ liệu). */
+ * Cấu hình: DATA_URL (đường dẫn web app phần dữ liệu) và API_KEY (giống phần dữ liệu), lấy từ Script Properties
+ * hoặc từ tệp Config.gs (biến WINGS_CONFIG) do tools/Installer.gs tạo. */
 
 function callData_(fn,args){
-  var P=PropertiesService.getScriptProperties(),url=P.getProperty('DATA_URL'),key=P.getProperty('API_KEY');
+  var P=PropertiesService.getScriptProperties(),C=typeof WINGS_CONFIG!=='undefined'?WINGS_CONFIG:{},url=P.getProperty('DATA_URL')||C.DATA_URL,key=P.getProperty('API_KEY')||C.API_KEY;
   if(!url||!key)return{code:503,msg:'Phần giao diện chưa cấu hình DATA_URL / API_KEY.'};
   var res=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',muteHttpExceptions:true,
     payload:JSON.stringify({key:key,token:ScriptApp.getIdentityToken(),fn:fn,args:args||[]})});

@@ -172,7 +172,7 @@ function changeForm(o){
 }
 function filesBlock(o){
   const fs=(S.files||[]).filter(f=>f.obj===o.id);
-  let b='<div style="margin-top:10px"><b>Tệp hồ sơ ('+fs.length+')</b>'+(fs.length?'<div class="scroll"><table><thead><tr><th>Tệp</th><th>Loại</th><th>SHA-256</th><th>Tải bởi</th><th>Trạng thái</th><th></th></tr></thead><tbody>'+fs.map(f=>'<tr><td><a href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+' ↗</a><br><small>'+h(tr(Math.round(Number(f.size)/1024)))+' KB</small></td><td>'+h(f.kind)+'</td><td><code title="'+h(f.sha256)+'">'+h(String(f.sha256).slice(0,12))+'…</code></td><td>'+h(f.uploadedBy)+'<br><small>'+h(f.uploadedAt)+'</small></td><td>'+tag(f.verifyStatus,/Đã xác minh/.test(f.verifyStatus)?'':/Bị bác/.test(f.verifyStatus)?'bad':'warn')+'</td><td>'+(has('gs','qlda','cdt','admin')?'<button class="btn" data-verify="'+h(f.id)+'" style="padding:6px 10px">Xác minh</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p><small>Chưa có tệp. Ảnh hiện trường, biên bản, chứng từ tải lên sẽ được lưu ở Google Drive kèm mã SHA-256.</small></p>')+'</div>';
+  let b='<div style="margin-top:10px"><b>Tệp hồ sơ ('+fs.length+')</b>'+(fs.length?'<div class="scroll"><table><thead><tr><th>Tệp</th><th>Loại</th><th>SHA-256</th><th>Tải bởi</th><th>Trạng thái</th><th></th></tr></thead><tbody>'+fs.map(f=>'<tr><td><button class="name" data-fget="'+h(f.id)+'">'+h(f.name)+' ↓</button><br><small>'+h(tr(Math.round(Number(f.size)/1024)))+' KB</small></td><td>'+h(f.kind)+'</td><td><code title="'+h(f.sha256)+'">'+h(String(f.sha256).slice(0,12))+'…</code></td><td>'+h(f.uploadedBy)+'<br><small>'+h(f.uploadedAt)+'</small></td><td>'+tag(f.verifyStatus,/Đã xác minh/.test(f.verifyStatus)?'':/Bị bác/.test(f.verifyStatus)?'bad':'warn')+'</td><td>'+(has('gs','qlda','cdt','admin')?'<button class="btn" data-verify="'+h(f.id)+'" style="padding:6px 10px">Xác minh</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p><small>Chưa có tệp. Ảnh hiện trường, biên bản, chứng từ tải lên sẽ được lưu ở Google Drive kèm mã SHA-256.</small></p>')+'</div>';
   b+='<div class="row" style="justify-content:flex-start;margin-top:8px"><select id="upKind" aria-label="Loại tệp"><option>Ảnh hiện trường</option><option>Biên bản</option><option>Bản vẽ</option><option>Chứng từ</option><option>Phiếu giao hàng</option></select><input type="file" id="upFile" aria-label="Chọn tệp" accept="image/*,application/pdf,video/mp4,.doc,.docx,.xls,.xlsx"><button class="btn" data-upload="'+o.id+'" style="padding:8px 12px">Tải lên</button></div><div id="upMsg"></div><small>Tối đa 15 MB. Tệp đã tải không bị ghi đè: bản mới là tệp mới, bản cũ giữ nguyên lịch sử.</small>';
   return b;
 }
@@ -302,7 +302,7 @@ function openAddObj(){const W=$('fdlg');lastFocus=document.activeElement;
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fclose],[data-addobj],#editW,#clear,#runTests,#addObj,#seedBtn,#auditBtn');
+  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fget],[data-fclose],[data-addobj],#editW,#clear,#runTests,#addObj,#seedBtn,#auditBtn');
   if(!t)return;const ds=t.dataset;
   if(ds.tab!=null){mode=+ds.tab;render();return;}
   if(ds.view){view=ds.view;render();if(view==='tests')runTests();return;}
@@ -325,6 +325,10 @@ document.addEventListener('click',async e=>{
     const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(f);});
     const r=await act('upload',{obj:ds.upload,name:f.name,mime:f.type||'application/octet-stream',kind:$('upKind').value,b64},'Đang tải tệp lên Drive…');
     if($('upMsg'))$('upMsg').innerHTML=msg(r);else toast(msg(r));return;}
+  if(ds.fget){busy(true,'Đang tải tệp…');try{const r=await call('fileGet',PID,ds.fget);if(r.code!==200){toast(msg(r));return;}
+    const bin=atob(r.b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u8],{type:r.mime}));const a=document.createElement('a');a.href=url;a.download=r.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+    catch(e){toast(msg({code:0,msg:'Lỗi kết nối khi tải tệp.'}));}finally{busy(false);}return;}
   if(ds.verify){const r=await act('verify',{id:ds.verify},'Đang băm lại tệp…');toast(msg(r));return;}
   if(ds.cell){cellDetail(ds.cell);return;}
   if(ds.dec){openDec(ds.dec,t);return;}

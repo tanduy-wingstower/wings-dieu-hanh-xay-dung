@@ -1,6 +1,7 @@
-/* Wings Tower · Điều hành xây dựng — máy chủ Apps Script.
- * Triển khai: Web app · Thực thi với tư cách: Người dùng truy cập ứng dụng · Ai có quyền: Bất kỳ ai có tài khoản Google.
- * Quyền vào = email được chia sẻ Sheet dữ liệu + có dòng active trong tab ThanhVien. */
+/* Wings Tower · Điều hành xây dựng — PHẦN DỮ LIỆU (Apps Script).
+ * Chạy dưới tài khoản chủ Sheet. Sheet và thư mục Hồ sơ KHÔNG chia sẻ cho nhà thầu / đơn vị vận hành.
+ * Người dùng chỉ đến đây qua phần GIAO DIỆN, kèm mã đăng nhập Google (ID token) để xác minh email — xem DataApi.gs.
+ * Quyền vào = email có dòng active trong tab ThanhVien. */
 
 var DB_ID='1p0qgJINRdsQTE4jEyh2u2W3AeDqrsE4FDin_xaoWPMk';
 var TZ='Asia/Ho_Chi_Minh';
@@ -26,20 +27,10 @@ var TABLES={
 };
 var NUM={act:1,plan:1,w:1,orderWarn:1,docsWarn:1,cost:1,days:1,urgent:1,rank:1,version:1,price:1,ok:1,ordered:1,accepted:1,need:0,qty:1,pass:1,fail:1,amount:1,base:1,adj:1,pending:1,committed:1,paid:1,crit:1,phaseCurrent:1,forecastLateDays:1,seq:1,size:1,bStart:1,bEnd:1,cStart:1,cEnd:1,aStart:1,aEnd:1,fStart:1,fEnd:1};
 
-/* ---------- trang web ---------- */
-function doGet(){
-  var u=currentUser_();
-  if(!u.ok){var t=HtmlService.createTemplateFromFile('Denied');t.email=u.email;return t.evaluate().setTitle('Wings Tower · Không có quyền');}
-  var t=HtmlService.createTemplateFromFile('Index');
-  t.logic=logicSource();
-  return t.evaluate().setTitle('Wings Tower • Điều hành xây dựng').addMetaTag('viewport','width=device-width,initial-scale=1');
-}
-function include(name){return HtmlService.createHtmlOutputFromFile(name).getContent();}
-
 /* ---------- người dùng ---------- */
 function db_(){return SpreadsheetApp.openById(DB_ID);}
 function currentUser_(){
-  var email=String(Session.getActiveUser().getEmail()||'').toLowerCase();
+  var email=String(CURRENT_EMAIL||'').toLowerCase(); // đặt bởi doPost sau khi xác minh ID token
   if(!email)return{ok:false,email:''};
   ensureSetup_();
   var rows=readTable_('ThanhVien');
@@ -127,7 +118,7 @@ function saveState_(pid,S,tables,email){
     TienDo:function(){return(S.gantt||[]).map(function(g){return{id:g.id,name:g.name,bStart:g.b?g.b[0]:'',bEnd:g.b?g.b[1]:'',cStart:g.c?g.c[0]:'',cEnd:g.c?g.c[1]:'',aStart:g.a?g.a[0]:'',aEnd:g.a?g.a[1]:'',fStart:g.f?g.f[0]:'',fEnd:g.f?g.f[1]:'',crit:g.crit};});},
     BOQChuaGan:function(){return S.boqUnlinked||[];}
   };
-  tables.forEach(function(n){replaceProjectRows_(n,pid,w[n]());});
+  tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
     var all=readTable_('DuAn');all.forEach(function(p){if(String(p.id)===String(pid)){p.weightsLocked=S.weightsLocked?'TRUE':'FALSE';p.lastUpdate=Utilities.formatDate(new Date(),TZ,'dd/MM HH:mm');}});
     var sh=sheet_('DuAn'),hd=TABLES.DuAn;sh.getRange(2,1,all.length,hd.length).setNumberFormat('@').setValues(all.map(function(o){return hd.map(function(k){return o[k]==null?'':String(o[k]);});}));
@@ -172,6 +163,7 @@ function bootstrap(pid){
 function api(action,pid,args){
   var u=currentUser_();if(!u.ok)return{code:401,msg:'Chưa đăng nhập hoặc chưa được cấp quyền.'};
   args=args||{};
+  if(action==='seedDemo'){if(!u.isAdmin)return{code:403,msg:'Chỉ quản trị.'};return seedDemo(u);}
   var lock=LockService.getScriptLock();
   try{lock.waitLock(30000);}catch(e){return{code:409,msg:'Hệ thống đang bận ghi, thử lại sau vài giây.'};}
   try{
@@ -190,7 +182,6 @@ function api(action,pid,args){
       case 'proposeChange':if(['qlda','tk','nt','cdt','admin'].indexOf(u.role)<0||!objOk(args.obj)){r={code:403,msg:'Không có quyền trình thay đổi cho hạng mục này.'};break;}r=proposeChange(S,args,actor);tables=['ThayDoi','QuyetDinh','PhuongAn','PhienBan'];break;
       case 'upload':r=upload_(S,pid,u,args,actor);break;
       case 'verify':r=verify_(S,pid,u,args,actor);break;
-      case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}lock.releaseLock();return seedDemo(u);
       case 'verifyAudit':r=verifyAudit();r.code=200;break;
       default:r={code:400,msg:'Thao tác không hợp lệ.'};
     }

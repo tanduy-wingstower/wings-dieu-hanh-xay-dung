@@ -3,9 +3,9 @@
   "private": true,
   "description": "Wings Tower · Điều hành xây dựng (Google Apps Script + Google Sheets)",
   "scripts": {
-    "test": "node test/run.js",
+    "test": "node test/run.js && node test/server.js",
+    "build": "node tools/build.js",
     "preview": "node dev/build-preview.js > dist/preview.html",
-    "push": "clasp push",
-    "deploy": "clasp deploy -d \"Phát hành\""
+    "push": "node tools/build.js && cd dist/data && clasp push -f && cd ../ui && clasp push -f"
   }
 }

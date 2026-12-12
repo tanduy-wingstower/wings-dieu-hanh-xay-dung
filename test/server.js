@@ -1,0 +1,70 @@
+// Chạy thử máy chủ dữ liệu + cổng giao diện với Apps Script giả: quyền, khóa Sheet, ghi/đọc bền, 409, nhật ký băm, tệp.
+const fs=require('fs'),path=require('path'),vm=require('vm');const {makeGas}=require('./gas-mock');
+const rd=p=>fs.readFileSync(path.join(__dirname,'../src',p),'utf8');
+const g=makeGas({owner:'owner@vi-du.vn'});
+const data=vm.createContext({...g,console});['shared/Logic.gs','data/Code.gs','data/DataApi.gs'].forEach(f=>vm.runInContext(rd(f),data,{filename:f}));
+data.DB_ID='DB';
+const ui=vm.createContext({...g,console,HtmlService:{createTemplateFromFile:n=>({evaluate(){return{name:n,setTitle(){return this;},addMetaTag(){return this;}};}})}});
+['shared/Logic.gs','ui/Ui.gs'].forEach(f=>vm.runInContext(rd(f),ui,{filename:f}));
+g.__dataHandler=e=>data.doPost(e);
+const key=data.setupApiKey();g.__props.DATA_URL='https://data';g.__props.UI_AUDIENCE='ui-aud';
+let pass=0,fail=0;const ok=(c,t)=>{c?pass++:fail++;console.log((c?'ĐẠT  ':'LỖI  ')+t);};
+const as=email=>{g.__token=g.__mint(email);};
+const post=(body)=>JSON.parse(data.doPost({postData:{contents:JSON.stringify(body)}}).getContent());
+
+// 1. Khóa & token
+ok(post({key:'sai',token:g.__mint('owner@vi-du.vn'),fn:'whoami'}).code===401,'Sai API_KEY bị chặn');
+ok(post({key,token:'gia-mao',fn:'whoami'}).code===401,'Token giả bị chặn');
+ok(post({key,token:g.__mint('owner@vi-du.vn','app-khac'),fn:'whoami'}).code===401,'Token cấp cho ứng dụng khác bị chặn');
+// 2. Chủ Sheet vào lần đầu → tự thành CĐT, tạo bảng
+as('owner@vi-du.vn');let page=ui.doGet();ok(page.name==='Index','Chủ Sheet mở được giao diện');
+ok(Object.keys(g.__sheets).includes('ThanhVien')&&!g.__sheets.Sheet1,'Tự tạo các tab dữ liệu');
+// 3. Người lạ
+as('la@ngoai.vn');ok(ui.doGet().name==='Denied','Email không có trong ThanhVien → trang từ chối');
+// 4. Thêm thành viên vào Sheet
+const tv=g.__sheets.ThanhVien;const hd=tv.rows[0];const add=(o)=>tv.rows.push(hd.map(k=>o[k]??''));
+add({email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',active:'TRUE'});add({email:'nt@2nt.vn',name:'2NT Cơ điện',role:'nt',scope:'Cơ điện',active:'TRUE'});
+add({email:'gs@vi-du.vn',name:'Giám sát',role:'gs',active:'TRUE'});add({email:'nghi@2nt.vn',name:'Đã nghỉ',role:'nt',active:'FALSE'});
+as('nghi@2nt.vn');ok(ui.doGet().name==='Denied','Thành viên active=FALSE bị từ chối');
+// 5. Nạp DEMO
+as('owner@vi-du.vn');let r=ui.api('seedDemo','DEMO',{});if(r.code!==200)console.log(JSON.stringify(r).slice(0,300));ok(r.code===200&&r.state.objects.length===5,'Nạp dữ liệu minh họa');
+let p=vm.runInContext('progress',data)(r.state);ok(p.act===70&&p.plan===78,'Đọc lại từ Sheet: tiến độ 70/78');
+// 6. Phân quyền nhà thầu (lọc ở máy chủ)
+as('nt@2nt.vn');r=ui.bootstrap('DEMO');
+ok(r.state.objects.map(o=>o.code).join()==='WT04'&&r.state.decisions.length===0&&r.state.cost.length===0,'Nhà thầu chỉ nhận WT04, không có quyết định, không có chi phí');
+r=ui.api('resolve','DEMO',{decId:'D01',outcome:'approve',optionId:'M02',reason:'thử quyền',expectedVersion:3});ok(r.result.code===403,'Nhà thầu duyệt D01 → 403');
+// 7. Duyệt đồng thời → 409
+as('owner@vi-du.vn');const a={decId:'D01',outcome:'approve',optionId:'M02',reason:'Ưu tiên thẩm mỹ',expectedVersion:3};
+const r1=ui.api('resolve','DEMO',a),r2=ui.api('resolve','DEMO',a);ok(r1.result.code===200&&r2.result.code===409,'Duyệt 2 lần cùng phiên bản → 200 rồi 409');
+r=ui.api('issue','DEMO',{crId:'CR01'});const o1=r.state.objects.find(o=>o.code==='WT01');ok(vm.runInContext('curMat',data)(o1)==='Đá tự nhiên M02','Phát hành CR01 → bản hiện hành M02 (đọc lại từ Sheet)');
+r=ui.api('issue','DEMO',{crId:'CR01'});ok(r.state.costEvents.filter(e=>e.key==='CR01').length===1,'Phát hành lại không ghi chi phí lần 2');
+// 8. Giao hàng
+as('qlda@vi-du.vn');r=ui.api('receive','DEMO',{poId:'PO03',qty:20,pass:15,fail:6});ok(r.result.code===422,'Đạt + loại ≠ nhận → 422');
+r=ui.api('receive','DEMO',{poId:'PO03',qty:20,pass:15,fail:5});ok(vm.runInContext('poSum',data)(r.state,'PO03').inputOk===95,'PO03 đạt đầu vào 95');
+// 9. Lỗi PL04
+as('nt@2nt.vn');ok(ui.api('defect','DEMO',{id:'PL04',step:'close'}).result.code===403,'Nhà thầu tự đóng lỗi → 403');
+ok(ui.api('defect','DEMO',{id:'PL04',step:'photo'}).result.code===200,'Nhà thầu ghi ảnh sau sửa');
+as('gs@vi-du.vn');ui.api('defect','DEMO',{id:'PL04',step:'recheck'});r=ui.api('defect','DEMO',{id:'PL04',step:'close'});ok(r.result.code===200&&r.state.defects.PL04.status==='Đã đóng','Giám sát kiểm lại và đóng lỗi');
+// 10. Tệp: tải, tải về, xác minh, phát hiện tráo
+as('nt@2nt.vn');const b64=Buffer.from('anh-sau-sua').toString('base64');
+r=ui.api('upload','DEMO',{obj:'o4',name:'anh.jpg',mime:'image/jpeg',kind:'Ảnh hiện trường',b64});ok(r.result.code===200&&r.state.files.length===1,'Nhà thầu tải ảnh cho WT04');
+ok(ui.api('upload','DEMO',{obj:'o1',name:'x.jpg',mime:'image/jpeg',b64}).result.code===404,'Nhà thầu tải tệp vào hạng mục không được xem → 404');
+ok(ui.api('upload','DEMO',{obj:'o4',name:'x.exe',mime:'application/x-msdownload',b64}).result.code===422,'Loại tệp lạ bị chặn');
+const fid=r.state.files[0].id;let fg=ui.fileGet('DEMO',fid);ok(fg.code===200&&Buffer.from(fg.b64,'base64').toString()==='anh-sau-sua','Tải tệp về qua cổng dữ liệu (không cần chia sẻ Drive)');
+as('gs@vi-du.vn');r=ui.api('verify','DEMO',{id:fid});ok(r.result.code===200,'Giám sát xác minh tệp (SHA-256 khớp)');
+const f=Object.values(g.__files).find(x=>x._blob&&x._blob.getName&&x._blob.getName()==='anh.jpg');f._blob=g.Utilities.newBlob('da-bi-trao','image/jpeg','anh.jpg');
+ok(ui.api('verify','DEMO',{id:fid}).result.code===409,'Tệp bị tráo trên Drive → 409');
+// 11. Trọng số, thêm hạng mục, trình thay đổi ở dự án thật
+as('qlda@vi-du.vn');r=ui.bootstrap();ok(r.pid==='WT0607'&&r.state.objects.length===0,'Mặc định mở dự án thật WT0607 (trống)');
+r=ui.api('addObject','WT0607',{code:'T06-01',name:'Trần thạch cao',area:'Tầng 06',floor:'06',trade:'Hoàn thiện',w:60,plan:20,act:10});
+r=ui.api('addObject','WT0607',{code:'T06-01',name:'Trùng mã'});ok(r.result.code===409,'Trùng mã hạng mục → 409');
+r=ui.api('addObject','WT0607',{code:'T07-01',name:'Sàn thảm',area:'Tầng 07',floor:'07',trade:'Hoàn thiện',w:40,plan:10,act:0});if(r.code!==200)console.log(JSON.stringify(r).slice(0,400));
+r=ui.api('saveWeights','WT0607',{weights:r.state.objects.map(o=>({id:o.id,w:o.w}))});ok(r.result.code===200&&r.state.weightsLocked,'Khóa trọng số 60/40');
+p=vm.runInContext('progress',data)(r.state);ok(Math.abs(p.act-6)<1e-9&&Math.abs(p.plan-16)<1e-9,'Tiến độ dự án thật 6/16');
+r=ui.api('proposeChange','WT0607',{obj:r.state.objects[0].id,after:'Trần nhôm',reason:'Chống ẩm',cost:5e6,days:2});ok(r.result.code===200&&r.state.decisions.length===1,'Trình thay đổi tạo quyết định chờ');
+ok(ui.api('proposeChange','WT0607',{obj:r.state.objects[0].id,after:'X',reason:'Y'}).result.code===409,'Đang có đề xuất chưa xong → 409');
+// 12. Nhật ký băm
+as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
+const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';
+r=ui.api('verifyAudit','DEMO',{});ok(!r.result.ok,'Sửa lén 1 dòng nhật ký → phát hiện ('+r.result.msg+')');
+console.log('\nTổng: '+pass+' đạt, '+fail+' lỗi');process.exit(fail?1:0);

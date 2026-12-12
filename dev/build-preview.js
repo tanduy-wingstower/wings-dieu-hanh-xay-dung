@@ -3,7 +3,7 @@
 // Dùng: node dev/build-preview.js > dist/preview.html
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const src=p=>fs.readFileSync(path.join(__dirname,'..','src',p),'utf8');
-const ctx={};vm.createContext(ctx);vm.runInContext(src('Logic.gs'),ctx);
+const ctx={};vm.createContext(ctx);vm.runInContext(src('shared/Logic.gs'),ctx);
 const logic=ctx.logicSource();
 const mock=`
 (function(){
@@ -45,12 +45,13 @@ const SERVER={
    case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}DB.DEMO=seed().DEMO;r={code:200,msg:'Đã nạp lại dữ liệu minh họa.'};break;
    default:r={code:400,msg:'Thao tác không hợp lệ.'};}
   S.audit.forEach(x=>delete x._new);save();const out=SERVER.bootstrap(pid);out.result=r;return out;}};
-function runner(ok,fail){const o={};['bootstrap','api'].forEach(fn=>o[fn]=(...args)=>setTimeout(()=>{try{ok&&ok(JSON.parse(JSON.stringify(SERVER[fn](...args))));}catch(e){console.error(e);fail&&fail(e);}},120));
+function runner(ok,fail){const o={};['bootstrap','api','fileGet'].forEach(fn=>o[fn]=(...args)=>setTimeout(()=>{try{ok&&ok(JSON.parse(JSON.stringify(SERVER[fn](...args))));}catch(e){console.error(e);fail&&fail(e);}},120));
   o.withSuccessHandler=f=>runner(f,fail);o.withFailureHandler=f=>runner(ok,f);return o;}
+SERVER.fileGet=(pid,id)=>({code:404,msg:'Bản xem thử không lưu tệp thật. Trên hệ thống thật, tệp được tải về sau khi kiểm quyền.'});
 window.google={script:{get run(){return runner();}}};
 window.__preview={reset(){localStorage.removeItem(KEY);location.reload();},setRole(r){localStorage.setItem(KEY+'-role',r);location.hash='';location.reload();},role};
 })();`;
-let html=src('Index.html').replace('<?!= logic ?>',()=>logic).replace("<?!= include('Client'); ?>",()=>'<script>'+mock+'</script>\n'+src('Client.html'));
+let html=src('ui/Index.html').replace('<?!= logic ?>',()=>logic).replace("<?!= include('Client'); ?>",()=>'<script>'+mock+'</script>\n'+src('ui/Client.html'));
 const bar=`<div style="background:#fff0df;color:#7a3a14;font-size:13px;padding:8px 4%;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
 <b>Bản xem thử giao diện</b><span>Dữ liệu lưu trong trình duyệt này. Bản thật lưu vào Google Sheet và đăng nhập bằng email được chia sẻ.</span>
 <label>Xem với vai trò <select onchange="__preview.setRole(this.value)" id="pvRole"><option value="cdt">Chủ đầu tư (quản trị)</option><option value="qlda">Ban QLDA</option><option value="gs">Giám sát</option><option value="mh">Mua hàng</option><option value="nt">Nhà thầu 2NT · Cơ điện</option></select></label>

@@ -1,0 +1,31 @@
+/* Wings Tower · Điều hành xây dựng — PHẦN GIAO DIỆN (Apps Script).
+ * Chạy dưới tài khoản của chính người dùng, chỉ xin quyền: biết email + gọi ra ngoài.
+ * Không đọc Sheet. Mọi dữ liệu đi qua phần DỮ LIỆU (DataApi.gs), kèm mã đăng nhập Google của người dùng.
+ * Script Properties cần có: DATA_URL (đường dẫn web app phần dữ liệu), API_KEY (giống phần dữ liệu). */
+
+function callData_(fn,args){
+  var P=PropertiesService.getScriptProperties(),url=P.getProperty('DATA_URL'),key=P.getProperty('API_KEY');
+  if(!url||!key)return{code:503,msg:'Phần giao diện chưa cấu hình DATA_URL / API_KEY.'};
+  var res=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',muteHttpExceptions:true,
+    payload:JSON.stringify({key:key,token:ScriptApp.getIdentityToken(),fn:fn,args:args||[]})});
+  if(res.getResponseCode()!==200)return{code:502,msg:'Máy chủ dữ liệu trả lỗi '+res.getResponseCode()+'.'};
+  try{return JSON.parse(res.getContentText());}catch(e){return{code:502,msg:'Máy chủ dữ liệu chưa triển khai đúng (truy cập phải là “Bất kỳ ai”).'};}
+}
+
+function doGet(){
+  var w=callData_('whoami');
+  if(w.code!==200||!w.ok){
+    var t=HtmlService.createTemplateFromFile('Denied');t.email=w.email||'';t.reason=w.code!==200?w.msg:'';
+    return t.evaluate().setTitle('Wings Tower · Không có quyền').addMetaTag('viewport','width=device-width,initial-scale=1');}
+  var t2=HtmlService.createTemplateFromFile('Index');t2.logic=logicSource();
+  return t2.evaluate().setTitle('Wings Tower • Điều hành xây dựng').addMetaTag('viewport','width=device-width,initial-scale=1');
+}
+function include(name){return HtmlService.createHtmlOutputFromFile(name).getContent();}
+
+/* Hàm trình duyệt gọi qua google.script.run */
+function bootstrap(pid){return callData_('bootstrap',[pid||null]);}
+function api(action,pid,args){return callData_('api',[action,pid,args||{}]);}
+function fileGet(pid,id){return callData_('fileGet',[pid,id]);}
+
+/* Chạy một lần trong trình soạn thảo: in ra UI_AUDIENCE để dán sang phần dữ liệu (khóa token với đúng ứng dụng này). */
+function showAudience(){var t=ScriptApp.getIdentityToken().split('.')[1];var c=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(t)).getDataAsString());Logger.log('UI_AUDIENCE = '+c.aud+'   (email: '+c.email+')');return c.aud;}

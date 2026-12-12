@@ -32,6 +32,7 @@ section,.btn,input,select,textarea{border-radius:12px;background:#fff;border:1px
 .hero .photo-cap{position:absolute;right:10px;bottom:8px;font-size:10px;color:#cfe3e6;opacity:.8}
 .hero .in{position:relative;width:70%}
 .hero select{background:#1b4a5c;color:#fff;border-color:#3d6676;padding:5px 9px;border-radius:7px;font-size:12px}
+button.lnk{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font:inherit;color:#076960}
 .hero .lnk{background:none;border:0;color:#9fe3d8;padding:0;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .track{display:block;height:8px;background:#dfe8ec;border-radius:5px;position:relative;margin:8px 0;min-width:120px}
 .hero .track{background:#426270;margin:15px 0}
@@ -221,6 +222,8 @@ code{font-size:12px}
   <div class="row"><h1>Chi phí</h1><small>Đơn vị: triệu đồng · Sheet lưu theo đồng, không làm tròn khi tính</small></div>
   <div class="kpis" id="costK" style="margin-top:20px"></div>
   <section class="list"><div class="scroll"><table id="costTbl"></table></div></section>
+  <h2 style="margin-top:24px">Giá trị BOQ theo tầng × nhóm việc</h2><p><small>Lấy từ giá trị từng hạng mục BOQ (trước VAT), là cơ sở tỷ trọng tiến độ. Bấm số để lọc hạng mục.</small></p>
+  <section class="list" style="margin-top:10px"><div class="scroll"><table id="boqTbl"></table></div></section>
   <footer>Ngân sách hiện tại = gốc + điều chỉnh đã duyệt. Đề xuất chờ duyệt tách riêng, không cộng vào ngân sách. Một phát sinh gắn cả CR và phụ lục chỉ hạch toán một lần theo mã nguồn.</footer>
 </main>
 

@@ -33,4 +33,12 @@ if(r2!==res.length)fail++;
  chk(r0.code===403&&r1.code===422&&r2.code===422&&r3.code===200&&S.gantt[1].a.join()==='32,34'&&ctx.schedStatus(S).done===1&&S.audit.length===1,'Ghi nghiệm thu giai đoạn: nhà thầu bị chặn, thiếu biên bản/ngày tương lai bị chặn, giám sát ghi được (ngày 32→34), lịch tính 1 giai đoạn đã xong');
  const r4=ctx.stageAccept(S,{id:'NT01',clear:1},{roles:['gs']},'x'),r5=ctx.stageAccept(S,{id:'NT01',clear:1},{roles:['cdt']},'x');
  chk(r4.code===403&&r5.code===200&&S.gantt[1].a===null,'Chỉ chủ đầu tư xóa được ghi nhận nghiệm thu');}
+{const chk=(c,m)=>{console.log((c?'ĐẠT ':'LỖI ')+m);if(!c)fail++;};
+ const O=(id,code,name,floor)=>({id,code,name,floor,revs:[{f:{'Giá trị BOQ (trước VAT)':1000}}]});
+ const S={objects:[O('o1','T6-XD-A1','T6 · Công tác sàn','6'),O('o7','T7-XD-A1','T7 · Công tác sàn','7'),O('o3','T6-XD-A3','T6 · Công tác trần','6'),O('o13','T6-NT-A1','T6 · Nội thất','6'),O('o30','T6-ME-A1','T6 · Tủ điện','6')],
+  log:[{id:'TD01',floor:'06+07',trade:'Sàn'},{id:'TD25',floor:'06',trade:'Trần'},{id:'TD18',floor:'07',trade:'MEP điện'},{id:'TD27',floor:'06+07',trade:'Hợp đồng / BOQ'},{id:'TD30',floor:'06',trade:'Sàn',obj:'o30'}],
+  todo:[{id:'VC05',related:'TD06, TD15'},{id:'VC02',related:'TD25'}]};
+ const ids=id=>S.ctx=ctx.logObjs(S,S.log.find(r=>r.id===id)).ids.join();
+ chk(ids('TD01')==='o1,o7'&&ids('TD25')==='o3'&&ids('TD18')===''&&ids('TD27')===''&&ids('TD30')==='o30','Sổ thay đổi tự gắn hạng mục theo tầng + nhóm công tác; gắn tay (obj) thắng');
+ chk(ctx.logsOfObj(S,'o1').map(r=>r.id).join()==='TD01'&&ctx.todosOfLog(S,'TD25').map(t=>t.id).join()==='VC02'&&ctx.stagesOfLog(S,S.log[1]).join()==='NT02,NT04'&&ctx.logsOfStage(S,'NT02').map(r=>r.id).join()==='TD25'&&ctx.boqValue(S.objects[0])===1000,'Liên kết hai chiều: hạng mục ⇄ sổ, sổ ⇄ việc chờ, sổ ⇄ giai đoạn, giá trị BOQ');}
 process.exit(fail?1:0);

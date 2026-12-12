@@ -255,7 +255,7 @@ var TODO_FIELDS=['task','owner','since','due','related','status','note'];
 function hasRole(u,list){return!!u&&(u.roles||[u.role]).some(function(x){return list.indexOf(x)>=0;});}
 function logDone(r){return /Đã xác nhận|Ghi nhận|Đã cập nhật|Đã chốt|Thay thế|Từ chối/.test(String(r.status||''))&&!/\(.*chờ/.test(String(r.status||''));}
 function logSummary(S){var L=S.log||[];return{total:L.length,done:L.filter(logDone).length,open:L.filter(function(r){return!logDone(r);}).length,
-  mep:L.filter(function(r){return!logDone(r)&&/^(Có|Chờ)/.test(String(r.mep||''));}).length,unlinked:L.filter(function(r){return!r.boq&&!r.obj&&!/Thay thế/.test(String(r.status));}).length};}
+  mep:L.filter(function(r){return!logDone(r)&&/^(Có|Chờ)/.test(String(r.mep||''));}).length,unlinked:L.filter(function(r){return!r.boq&&!logObjs(S,r).ids.length&&!/Thay thế/.test(String(r.status));}).length};}
 function logSave(S,a,u,actor){
   S.log=S.log||[];a=a||{};
   var mgr=hasRole(u,['cdt','qlda','admin']);
@@ -366,3 +366,23 @@ function stageAccept(S,a,u,actor){
   g.a=[db,de];audit(S,'',actor,'Nghiệm thu','Nghiệm thu '+g.name+' ngày '+a.end+' · '+String(a.note).slice(0,200));
   return{code:200,msg:'Đã ghi nghiệm thu '+g.id+' ngày '+a.end+'.'};}
 LOGIC_FUNCS.push(stageAccept);
+
+/* ---------- Liên kết giữa các bảng: sổ thay đổi ⇄ hạng mục BOQ ⇄ giai đoạn ⇄ việc chờ ---------- */
+/* Dòng sổ có cột obj (gắn tay) thì dùng obj; nếu trống thì tự gắn theo tầng + nhóm công tác. Gắn tay luôn thắng. */
+function floorsOf(f){return(String(f||'').match(/\d+/g)||[]).map(function(x){return String(Number(x));});}
+function linkRules(){return[[/sàn|thảm|vinyl/i,function(o){return/Công tác sàn/i.test(o.name);}],[/vách/i,function(o){return/Công tác vách/i.test(o.name);}],
+  [/trần/i,function(o){return/Công tác trần/i.test(o.name);}],[/cửa/i,function(o){return/Công tác cửa/i.test(o.name);}],
+  [/nội thất|vật liệu/i,function(o){return/-NT-/.test(o.code);}],[/mep|điện/i,function(o){return/-ME-/.test(o.code);}]];}
+function logObjs(S,r){
+  var objs=S.objects||[];
+  if(r.obj){var ids=String(r.obj).split(/[,;+ ]+/).filter(String);return{auto:false,ids:objs.filter(function(o){return ids.indexOf(o.id)>=0||ids.indexOf(o.code)>=0;}).map(function(o){return o.id;})};}
+  var fl=floorsOf(r.floor),tr=String(r.trade||''),tests=linkRules().filter(function(x){return x[0].test(tr);}).map(function(x){return x[1];});
+  if(!tests.length||!fl.length)return{auto:true,ids:[]};
+  return{auto:true,ids:objs.filter(function(o){return fl.indexOf(String(Number(o.floor)))>=0&&tests.some(function(t){return t(o);});}).map(function(o){return o.id;})};}
+function refIds(t){return String(t||'').match(/\b(TD|VC)\d{2,}\b/g)||[];}
+function logsOfObj(S,id){return(S.log||[]).filter(function(r){return logObjs(S,r).ids.indexOf(id)>=0;});}
+function todosOfLog(S,id){return(S.todo||[]).filter(function(t){return refIds(t.related).indexOf(id)>=0;});}
+function stagesOfLog(S,r){var out=[];logObjs(S,r).ids.forEach(function(id){var o=(S.objects||[]).filter(function(x){return x.id===id;})[0];if(o)stagesOf(o).forEach(function(g){if(g!=='NT10'&&out.indexOf(g)<0)out.push(g);});});return out.sort();}
+function logsOfStage(S,g){return(S.log||[]).filter(function(r){return stagesOfLog(S,r).indexOf(g)>=0;});}
+function boqValue(o){var r=(o.revs||[])[0];var v=r&&r.f?r.f['Giá trị BOQ (trước VAT)']:null;return Number(String(v==null?'':v).replace(/[^\d.-]/g,''))||0;}
+LOGIC_FUNCS.push(linkRules,floorsOf,logObjs,refIds,logsOfObj,todosOfLog,stagesOfLog,logsOfStage,boqValue);

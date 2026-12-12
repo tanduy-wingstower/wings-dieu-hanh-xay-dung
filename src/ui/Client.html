@@ -77,7 +77,7 @@ function renderStrip(){
    ['Hồ sơ thiếu',miss,'trên '+S.objects.length+' hạng mục',miss?'w':'',4],
    ['Phát sinh đã duyệt',money(approvedCost),'Chờ duyệt thêm '+money(pendCost),'',1],
    ['Thay đổi',S.changes.length,S.changes.filter(c=>c.status==='Đã duyệt').length+' đã duyệt · '+S.changes.filter(c=>c.status!=='Đã duyệt').length+' chưa xong','',1]];
-  if(!S.objects.length){
+  if(earlyMode()){
     const T=(S.todo||[]).filter(r=>!/Đóng|Xong/.test(r.status)),late=T.filter(r=>todoLate(S,r)).length,mine=T.filter(r=>/Wings/i.test(r.owner)).length,
      sm=logSummary(S),sc=schedStatus(S),cs=contractSum(S),cr=costRisk(S);
     const R=[['Việc đang chờ',T.length,'Wings đang nợ '+mine+(late?' · '+late+' quá hạn':''),late?'r':T.length?'w':'','log'],
@@ -89,6 +89,7 @@ function renderStrip(){
     return;}
   $('kpis').innerHTML=(showPrice()?K:K.filter((_,i)=>i!==3)).map(([l,v,s2,c,t])=>'<button class="'+c+'" data-tab="'+t+'"><small>'+h(l)+'</small><b>'+h(v)+'</b><small>'+h(s2)+'</small></button>').join('');
 }
+const earlyMode=()=>!S.objects.some(o=>Number(o.act)>0)&&!Object.keys(S.po||{}).length&&!Object.keys(S.defects||{}).length;
 const ty=v=>v>=1e9?(Math.round(v/1e7)/100).toLocaleString('vi-VN')+' tỷ':money(v);
 function renderHero(){
   const areas=[...new Set(S.objects.map(o=>o.area).filter(String))];
@@ -98,9 +99,9 @@ function renderHero(){
   let html='<div class="row" style="justify-content:flex-start;gap:8px"><small>TIẾN ĐỘ '+h(scopeName.toUpperCase())+'</small>'+
    '<select id="scope" aria-label="Phạm vi thẻ tiến độ"><option value="">Toàn gói</option>'+areas.map(a=>'<option '+(a===scope?'selected':'')+'>'+h(a)+'</option>').join('')+'</select>'+
    '<button class="lnk" id="editW">Trọng số'+(S.weightsLocked?'':' (chưa khóa)')+'</button></div>';
-  const sc=!p.ok&&!S.objects.length?schedStatus(S):null,gn=g=>g.name.replace(/^GĐ(\d+).*/,'GĐ$1');
+  const sc=(!p.ok||earlyMode())?schedStatus(S):null,gn=g=>g.name.replace(/^GĐ(\d+).*/,'GĐ$1');
   if(sc)html+='<p style="margin:14px 0 6px"><strong style="font-size:30px">Ngày '+sc.day+'/'+sc.total+'</strong>　của tiến độ thi công hiện hành<br>'+
-   '<small>Thời gian đã qua '+h(fmtPct(sc.pct))+'. Chưa có % khối lượng thực tế: cần biên bản nghiệm thu giai đoạn hoặc BOQ có khối lượng.</small></p>'+
+   '<small>Thời gian đã qua '+h(fmtPct(sc.pct))+'. '+(S.objects.length?'Đã có '+S.objects.length+' hạng mục theo BOQ, chưa có % khối lượng thực tế (cần biên bản nghiệm thu hoặc báo cáo tuần).':'Chưa có % khối lượng thực tế: cần biên bản nghiệm thu giai đoạn hoặc BOQ có khối lượng.')+'</small></p>'+
    '<label class="track"><i style="width:'+sc.pct+'%;background:#76d8ce;opacity:.45"></i><em style="left:'+sc.pct+'%"></em></label>'+
    '<small>'+(sc.running.length?'Theo lịch đang làm: '+h(sc.running.map(gn).join(', ')):'')+(sc.overdue.length?(sc.running.length?' · ':'')+'Quá lịch, chưa có biên bản: '+h(sc.overdue.map(gn).join(', ')):'')+(sc.next?' · Tiếp theo: '+h(gn(sc.next)):'')+'</small><br>';
   else if(!p.ok)html+='<p style="margin:18px 0"><strong style="font-size:26px">Chưa đủ dữ liệu</strong><br>'+h(p.why)+'</p>';

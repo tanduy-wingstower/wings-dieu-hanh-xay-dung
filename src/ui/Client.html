@@ -164,6 +164,10 @@ function renderDecisions(){
    (ds.length?ds.slice(0,2).map(d=>'<button class="decision" data-dec="'+h(d.id)+'"><div class="row"><b>'+h(d.title)+' ↗</b>'+tag(d.dueLabel,d.urgent?'warn':'')+'</div><small>'+h(d.summary)+'</small><br><small>Hạn '+h(d.due||'chưa đặt')+'</small></button>').join('')+(ds.length>2?'<button class="btn" data-tab="2" style="margin-top:8px">Xem thêm '+(ds.length-2)+' việc</button>':'')
    :'<p class="msg ok" style="margin-top:14px">Không còn hồ sơ chờ lãnh đạo quyết định.</p>');
 }
+function chipOn(id){document.querySelectorAll('#panel .chips a').forEach(a=>a.classList.toggle('on',a.dataset.jump===id));}
+function spy(P){const B=P.querySelector('.body');if(!B)return;const first=P.querySelector('.chips a');if(first)chipOn(first.dataset.jump);
+  B.onscroll=()=>{let cur=null;B.querySelectorAll('h3[id^="s"]').forEach(x=>{if(x.offsetTop-B.offsetTop<=B.scrollTop+60)cur=x.id;});if(cur)chipOn(cur);};}
+function markFilters(){['fFloor','fTrade','logFloor','logState','scope','q','logQ'].forEach(id=>{const el=$(id);if(el)el.classList.toggle('on',!!el.value);});}
 function render(){
   if(!S)return;
   renderViews();renderHero();renderDecisions();renderStrip();renderLog();renderSite();
@@ -186,6 +190,7 @@ function render(){
   $('foot').innerHTML=U.isAdmin?'<button class="lnk" data-view="tests" style="color:#5d7480">Kiểm thử hệ thống</button>':'';
   if(view==='matrix')renderMatrix();if(view==='gantt')renderGantt();if(view==='cost'){renderCost();renderBoq();}if(view==='alerts')renderAlerts();
   if($('panel').open){if($('panel').dataset.pdec)openDec($('panel').dataset.pdec,lastFocus,true);else if($('panel').dataset.pobj)openObj($('panel').dataset.pobj,lastFocus,true);}
+  markFilters();
 }
 
 /* ---------- ngăn hồ sơ ---------- */
@@ -226,7 +231,7 @@ function openObj(id,trigger,keepScroll){
   P.dataset.pobj=id;
   if(!P.open)P.showModal();
   if($('rvA')){$('rvA').value=o.revs[0].rev;$('rvB').value=o.revs[o.revs.length-1].rev;cmpRevs();}
-  if($('tl'))renderTL();if(keepScroll)P.querySelector('.body').scrollTop=top;
+  if($('tl'))renderTL();spy(P);if(keepScroll)P.querySelector('.body').scrollTop=top;
 }
 function changeForm(o){
   return '<div class="fgrid"><label>Nội dung mới (vật liệu / quy cách)<input id="cfAfter" placeholder="Ví dụ: Đá tự nhiên M03"></label>'+
@@ -412,7 +417,7 @@ function renderLog(){
   const L=S.log||[],T=S.todo||[],sm=logSummary(S);
   $('logAdd').classList.toggle('hidden',!has('cdt','qlda','admin','nt','tk'));
   $('logK').innerHTML=[['Thay đổi đang mở',sm.open,'open'],['MEP chưa chốt',sm.mep,'mep'],['Việc quá hạn',T.filter(r=>todoLate(S,r)).length,'']]
-    .map(([l,v,f])=>'<button class="'+(v?'w':'')+'"'+(f?' data-logf="'+f+'"':'')+'><small>'+h(l)+'</small><b>'+v+'</b></button>').join('');
+    .map(([l,v,f])=>'<button class="'+(v?'w':'')+(f&&$('logState').value===f?' active':'')+'"'+(f?' data-logf="'+f+'"':'')+'><small>'+h(l)+'</small><b>'+v+'</b></button>').join('');
   const fs=$('logFloor'),keep=fs.value;fs.length=1;for(const f of [...new Set(L.map(r=>r.floor).filter(String))].sort())fs.add(new Option('Tầng '+f,f));fs.value=keep;
   const fl=fs.value,st=$('logState').value,q=norm($('logQ').value);
   const rows=L.filter(r=>(!fl||r.floor===fl)&&(!st||(st==='open'&&!logDone(r))||(st==='done'&&logDone(r))||(st==='mep'&&!logDone(r)&&/^(Có|Chờ)/.test(r.mep||''))||(st==='unlinked'&&!r.boq&&!r.obj&&!/Thay thế/.test(r.status)))&&(!q||norm(Object.values(r).join(' ')).includes(q)))
@@ -457,7 +462,7 @@ document.addEventListener('click',async e=>{
     const r=await act('reportSave',a,'Đang ghi báo cáo…');if(r.code===200)toast(msg(r));else if($('rpMsg'))$('rpMsg').innerHTML=msg(r);else toast(msg(r));return;}
   if(ds.rok||ds.rback){const id=ds.rok||ds.rback,el=document.querySelector('[data-rnote="'+id+'"]'),note=el?el.value.trim():'';if(ds.rback&&!note){toast(msg({code:422,msg:'Ghi lý do trả lại vào ô cạnh nút.'}));return;}
     const r=await act('reportVerify',{id,ok:!!ds.rok,note},'Đang ghi xác nhận…');toast(msg(r));return;}
-  if(ds.logf){$('logState').value=ds.logf;render();return;}
+  if(ds.logf){$('logState').value=$('logState').value===ds.logf?'':ds.logf;render();return;}
   if(ds.boqf!=null){view='overview';mode=0;stage='';$('fFloor').value=ds.boqf;$('fTrade').value=ds.boqt;render();$('title').scrollIntoView({block:'start'});return;}
   if(ds.atarget){const k=ds.atarget;if(/^(NT|CB)\d/.test(k)){view='overview';stage=k;render();return;}if(/^BC\d/.test(k)){view='site';render();return;}if(k==='TONG'){view='gantt';render();return;}if(/^(TD|VC)\d/.test(k)){view='log';$('logState').value='';$('logFloor').value='';$('logQ').value=k;render();return;}const o=S.objects.find(x=>x.code===k||x.id===k);if(o){openObj(o.id,t);return;}return;}
   if(ds.logjump){if($('panel').open)$('panel').close();view='log';$('logState').value='';$('logFloor').value='';$('logQ').value=ds.logjump;render();window.scrollTo(0,0);return;}
@@ -465,7 +470,7 @@ document.addEventListener('click',async e=>{
   if(ds.stage!=null){if($('panel').open){$('panel').close();view='overview';stage=ds.stage;render();$('stageInfo').scrollIntoView({block:'start'});return;}stage=stage===ds.stage?'':ds.stage;render();if(stage)$('title').scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(ds.view){view=ds.view;render();if(view==='tests')runTests();return;}
   if(ds.close!=null){$('panel').close();return;}
-  if(ds.jump){e.preventDefault();$(ds.jump).scrollIntoView({block:'start'});return;}
+  if(ds.jump){e.preventDefault();chipOn(ds.jump);$(ds.jump).scrollIntoView({block:'start'});return;}
   if(ds.openobj){e.preventDefault();openObj(ds.openobj,lastFocus);return;}
   if(ds.out){confirmBox(ds.out);return;}
   if(ds.cancel!=null){$('confirm').innerHTML='';return;}

@@ -291,3 +291,31 @@ function todoLate(S,r){if(/Đóng|Xong/.test(String(r.status)))return false;var 
   return new Date(+m[3],+m[2]-1,+m[1])<new Date(+n[3],+n[2]-1,+n[1]);}
 LOGIC_FUNCS.push(hasRole,logDone,logSummary,logSave,todoSave,todoLate);
 LOGIC_CONSTS.LOG_FIELDS=LOG_FIELDS;LOGIC_CONSTS.LOG_STATUS=LOG_STATUS;LOGIC_CONSTS.TODO_FIELDS=TODO_FIELDS;
+
+/* ---------- bảng điều hành khi chưa có hạng mục: dùng sổ thay đổi, việc chờ, lịch, hợp đồng ---------- */
+function dmy(s){var m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]):null;}
+function ownerWait(S){
+  var out=[];
+  (S.todo||[]).forEach(function(r){if(/Đóng|Xong/.test(String(r.status))||!/Wings/i.test(String(r.owner)))return;
+    out.push({kind:'todo',id:r.id,title:r.task,who:r.owner,since:r.since,due:r.due,late:todoLate(S,r),related:r.related});});
+  (S.log||[]).forEach(function(r){if(!/^(Đề xuất|Chờ xác nhận|Đang đề xuất)$/.test(String(r.status)))return;
+    out.push({kind:'log',id:r.id,title:r.content,who:'Wings cần trả lời 2NT',since:r.date,due:'',late:false,related:(r.floor?'T'+r.floor+' · ':'')+r.area});});
+  var t=function(x){var d=dmy(x.due);return d?d.getTime():9e15;},s=function(x){var d=dmy(x.since);return d?d.getTime():0;};
+  return out.sort(function(a,b){return(b.late-a.late)||(t(a)-t(b))||(s(a)-s(b));});
+}
+function schedStatus(S){
+  var G=S.gantt||[],st=dmy(S.project&&S.project.ganttStart),now=dmy(S.asOf);if(!G.length||!st||!now)return null;
+  var day=Math.round((now-st)/864e5)+1,T=G.filter(function(g){return g.id==='TONG';})[0],stages=G.filter(function(g){return g.id!=='TONG'&&g.c;});
+  var span=T&&T.c?T.c:[1,Math.max.apply(null,stages.map(function(g){return g.c[1];}).concat([1]))];
+  var pct=Math.max(0,Math.min(100,Math.round((day-span[0]+1)/(span[1]-span[0]+1)*1000)/10));
+  var done=stages.filter(function(g){return g.a&&g.a[1];}),
+      overdue=stages.filter(function(g){return!(g.a&&g.a[1])&&g.c[1]<day;}),
+      running=stages.filter(function(g){return!(g.a&&g.a[1])&&g.c[0]<=day&&g.c[1]>=day;}),
+      next=stages.filter(function(g){return g.c[0]>day;}).sort(function(a,b){return a.c[0]-b.c[0];})[0]||null;
+  return{day:day,total:span[1]-span[0]+1,pct:pct,stages:stages.length,done:done.length,overdue:overdue,running:running,next:next};
+}
+function contractSum(S){var C=S.cost||[];if(!C.length)return null;
+  var v=C.reduce(function(a,r){return a+(Number(r.committed)||Number(r.base)||0);},0),p=C.reduce(function(a,r){return a+(Number(r.paid)||0);},0);
+  return{value:v,paid:p,pct:v?Math.round(p/v*100):0};}
+function costRisk(S){return(S.log||[]).filter(function(r){return/tăng|Có \(|^Có|phát sinh/i.test(String(r.costImpact||''))&&!/Thay thế|Từ chối/.test(String(r.status));});}
+LOGIC_FUNCS.push(dmy,ownerWait,schedStatus,contractSum,costRisk);

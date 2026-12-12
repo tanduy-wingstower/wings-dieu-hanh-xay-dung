@@ -9,4 +9,15 @@ const ctx2={console};vm.createContext(ctx2);vm.runInContext(vm.runInContext('log
 const r2=vm.runInContext('runAcceptanceTests().filter(r=>r.pass).length',ctx2);
 console.log('Mã chèn trình duyệt: '+r2+'/'+res.length+' phép đạt');
 if(r2!==res.length)fail++;
+// Bảng điều hành khi dự án chưa có hạng mục (dữ liệu thật WT0607).
+{const S={asOf:'12/12/2026 17:52',project:{ganttStart:'02/11/2026'},gantt:[{id:'TONG',c:[1,84]},{id:'NT01',name:'GĐ1',c:[32,34]},{id:'NT02',name:'GĐ2',c:[31,50],a:['31','']},{id:'NT05',name:'GĐ5',c:[51,58]}],
+  todo:[{id:'VC06',owner:'Wings (anh Hậu)',due:'09/12/2026',status:'Mở'},{id:'VC02',owner:'2NT',status:'Mở'},{id:'VC09',owner:'Wings',status:'Xong'},{id:'VC11',owner:'Wings',due:'20/10/2026',status:'Chưa rõ'},{id:'VC01',owner:'Wings',status:'Mở'}],
+  log:[{id:'TD26',status:'Chờ xác nhận',content:'RV11'},{id:'TD16',status:'Đã xác nhận',costImpact:'Có thể tăng'},{id:'TD02',status:'Thay thế',costImpact:'Có (tăng)'},{id:'TD03',status:'Ghi nhận',costImpact:'Chưa rõ'}],
+  cost:[{committed:'3217648886',paid:'1287059554'}]};
+ const chk=(c,m)=>{console.log((c?'ĐẠT ':'LỖI ')+m);if(!c)fail++;};
+ const w=ctx.ownerWait(S).map(x=>x.id),sc=ctx.schedStatus(S),cs=ctx.contractSum(S);
+ chk(JSON.stringify(w)==='["VC11","VC06","VC01","TD26"]','Việc Wings nợ: quá hạn lên đầu, bỏ việc đã xong và việc của 2NT, kèm thay đổi chờ xác nhận ('+w+')');
+ chk(sc.day===41&&sc.total===84&&sc.overdue.map(g=>g.id).join()==='NT01'&&sc.running.map(g=>g.id).join()==='NT02'&&sc.next.id==='NT05'&&sc.done===0,'Lịch: ngày 41/84, GĐ1 quá lịch chưa biên bản, GĐ2 đang làm, tiếp theo GĐ5');
+ chk(cs.pct===40&&cs.paid===1287059554,'Hợp đồng: đã trả 40%');
+ chk(ctx.costRisk(S).map(r=>r.id).join()==='TD16','Ảnh hưởng chi phí: bỏ dòng đã thay thế và dòng "Chưa rõ"');}
 process.exit(fail?1:0);

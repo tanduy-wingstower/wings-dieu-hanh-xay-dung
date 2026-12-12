@@ -19,5 +19,11 @@ if(r2!==res.length)fail++;
  chk(JSON.stringify(w)==='["VC11","VC06","VC01","TD26"]','Việc Wings nợ: quá hạn lên đầu, bỏ việc đã xong và việc của 2NT, kèm thay đổi chờ xác nhận ('+w+')');
  chk(sc.day===41&&sc.total===84&&sc.overdue.map(g=>g.id).join()==='NT01'&&sc.running.map(g=>g.id).join()==='NT02'&&sc.next.id==='NT05'&&sc.done===0,'Lịch: ngày 41/84, GĐ1 quá lịch chưa biên bản, GĐ2 đang làm, tiếp theo GĐ5');
  chk(cs.pct===40&&cs.paid===1287059554,'Hợp đồng: đã trả 40%');
- chk(ctx.costRisk(S).map(r=>r.id).join()==='TD16','Ảnh hưởng chi phí: bỏ dòng đã thay thế và dòng "Chưa rõ"');}
+ chk(ctx.costRisk(S).map(r=>r.id).join()==='TD16','Ảnh hưởng chi phí: bỏ dòng đã thay thế và dòng "Chưa rõ"');
+ const st=o=>ctx.stagesOf(o).join();
+ chk(st({code:'T6-XD-A1',name:'T6 · Công tác sàn',floor:'6'})==='NT01,NT05,NT07,NT10'&&st({code:'T7-XD-A1',name:'T7 · Công tác sàn',floor:'7'})==='NT05,NT07,NT10'&&st({code:'T6-ME-C',name:'HVAC'})==='NT03,NT08,NT10'&&st({code:'T7-NT-A1',name:'Nội thất'})==='NT09,NT10'&&st({code:'X',stage:'NT06'})==='NT06,NT10','Gắn hạng mục vào 10 giai đoạn: sàn T6 có GĐ1, cơ điện GĐ3+GĐ8, nội thất GĐ9, cột stage ghi đè');
+ const L=ctx.stageList(S);chk(L.map(g=>g.state).join()==='late,cur,'&&L[0].no==='1','Dải giai đoạn: GĐ1 quá lịch, GĐ2 đang làm, GĐ5 chưa đến');
+ S.project.isDemo=false;S.objects=[];S.po={};S.defects={};S.decisions=[];S.log.push({id:'TD27',status:'Đề xuất',date:'01/12/2026',content:'Đổi đèn',mep:'Có'});
+ const A=ctx.alerts(S),rs=A.map(a=>a.rule+':'+a.target);
+ chk(rs.includes('Việc chờ quá hạn:VC06')&&rs.includes('Quá lịch chưa có biên bản:NT01')&&rs.includes('Wings chưa trả lời quá 3 ngày:TD27')&&rs.includes('Ảnh hưởng MEP chưa chốt:TD27')&&!rs.some(r=>/Khu vực chưa rà/.test(r)),'Cảnh báo thật: quá hạn, quá lịch, chờ Wings, MEP; không còn cảnh báo ô ma trận minh họa ('+A.length+')');}
 process.exit(fail?1:0);

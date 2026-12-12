@@ -2,8 +2,8 @@
 /* Wings Tower · Điều hành xây dựng · phần giao diện (chạy trong trình duyệt).
    Hàm nghiệp vụ (progress, resolve, canSee, …) được máy chủ nhúng từ Logic.gs nên trình duyệt và máy chủ dùng chung một mã. */
 const $=id=>document.getElementById(id);
-let S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',lastFocus=null,wBackup=null;
-const views=[['overview','Điều hành'],['log','Sổ thay đổi'],['gantt','Tiến độ'],['cost','Chi phí'],['matrix','Ma trận phạm vi'],['alerts','Cảnh báo'],['tests','Kiểm thử nghiệm thu']];
+let S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',stage='',lastFocus=null,wBackup=null;
+const views=[['overview','Điều hành'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['matrix','Ma trận tầng × nhóm việc'],['alerts','Cảnh báo'],['tests','Kiểm thử (quản trị)']];
 const labels=['Tổng quan','Sửa đổi','Đang lựa chọn','Đặt hàng','Nghiệm thu & bằng chứng'];
 const titles=['Tiến độ từng hạng mục','Lịch sử điều chỉnh','So sánh phương án','Vật liệu và giao hàng','Đối chiếu hồ sơ'];
 const heads=['Hạng mục|Thi công|Đặt hàng|Nghiệm thu|Sửa gần nhất','Hạng mục|Ngày sửa|Mức độ|Trước → Sau|Tác động|Trạng thái','Hạng mục|Phương án A|Phương án B|Khuyến nghị|Hạn · người duyệt','Hạng mục|Vật liệu hiện hành|Đơn hàng|Đã nhận|Cần tại công trường|Theo dõi','Hạng mục|Thi công|Nghiệm thu|Hồ sơ|Bằng chứng'];
@@ -52,23 +52,25 @@ function setupChrome(){
   $('psub').textContent=P.subtitle||P.name;
   $('demoTag').classList.toggle('hidden',!P.isDemo);
   $('asof').textContent='Ngày chốt '+S.asOf.replace(' ','　');
-  $('who').innerHTML=h(U.name||U.email)+' · <b>'+h(U.roleName)+'</b>'+(U.role==='nt'&&U.scope?' ('+h(U.scope)+')':'')+(U.isAdmin?' · quản trị':'');
+  const rn=String(U.roleName||'').split(' + ').filter(x=>!/quản trị/i.test(x)).join(' + ')||U.roleName;
+  $('who').innerHTML=h(U.name||U.email)+' · <b>'+h(rn)+'</b>'+(U.role==='nt'&&U.scope?' ('+h(U.scope)+')':'')+(U.isAdmin?' · quản trị':'');
   $('proj').innerHTML=PROJECTS.map(p=>'<option value="'+h(p.id)+'" '+(p.id===PID?'selected':'')+'>Dự án: '+h(p.name)+(p.isDemo&&!/minh họa/.test(p.name)?' (minh họa)':'')+'</option>').join('');
-  const ph=(P.phaseCurrent||8);
-  $('phaseLbl').textContent='Giai đoạn '+String(ph).padStart(2,'0')+' / 10　•　'+PHASES[ph-1];
-  $('phaseSel').innerHTML='<option>Giai đoạn '+String(ph).padStart(2,'0')+' · '+h(PHASES[ph-1])+'</option>';
-  $('dateSel').innerHTML='<option>Ngày chốt '+h(S.asOf)+'</option>';
+  $('proj').classList.toggle('hidden',PROJECTS.length<2);
+  const sc=schedStatus(S),gn=g=>String(g.name).replace(/^GĐ(\d+).*/,'GĐ$1');
+  $('phaseLbl').textContent=sc?'Ngày '+sc.day+'/'+sc.total+'　•　Theo lịch đang làm: '+(sc.running.length?sc.running.map(gn).join(', '):'không có giai đoạn')+(sc.overdue.length?'　•　Quá lịch: '+sc.overdue.map(gn).join(', '):''):(P.isDemo?'Dữ liệu minh họa':'Chưa có lịch nghiệm thu');
+  const fill=(id,vals,lab)=>{const el=$(id),k=el.value;el.length=1;vals.forEach(v=>el.add(new Option(lab(v),v)));el.value=vals.includes(k)?k:'';};
+  fill('fFloor',[...new Set(S.objects.map(o=>String(o.floor)).filter(String))].sort(),v=>'Tầng '+String(v).padStart(2,'0'));
+  fill('fTrade',[...new Set(S.objects.map(o=>o.trade).filter(String))],v=>v);
   $('addObj').classList.toggle('hidden',!has('qlda','cdt','admin'));
-  const a=$('area'),keep=a.value;a.length=1;for(const x of new Set(S.objects.map(o=>o.area).filter(String)))a.add(new Option(x,x));a.value=keep;
 }
 function renderViews(){
-  const vs=views.filter(([k])=>!(k==='cost'&&!showPrice()));
+  if(view==='tests'&&!U.isAdmin)view='overview';
+  const vs=views.filter(([k])=>!(k==='cost'&&!showPrice())&&!(k==='tests'&&!U.isAdmin));
   $('views').innerHTML=vs.map(([k,l])=>'<button class="btn '+(view===k?'active':'')+'" data-view="'+k+'">'+h(l)+'</button>').join('');
   views.forEach(([k])=>$('v-'+k).classList.toggle('hidden',view!==k));}
 
 function renderStrip(){
-  const ph=S.project.phaseCurrent||8;
-  $('phases').innerHTML=PHASES.map((n,i)=>'<li class="'+(i<ph-1?'done':i===ph-1?'cur':'')+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+h(n)+'</li>').join('');
+  renderStages();
   const pk=Object.keys(S.po),short=pk.filter(k=>poSum(S,k).notDelivered>0),openD=Object.keys(S.defects).filter(k=>S.defects[k].status!=='Đã đóng'),miss=S.objects.filter(o=>Number(o.docsWarn)).length,
    approvedCost=S.costEvents.reduce((a,e)=>a+Number(e.amount),0),pendCost=S.changes.filter(c=>/Chờ|chờ phát hành/.test(c.status)).reduce((a,c)=>a+(Number(c.cost)||0),0);
   const dName=k=>{const d=S.defects[k],o=objOf(d.obj);return k+(o?' · '+o.name:'');};
@@ -88,6 +90,15 @@ function renderStrip(){
     $('kpis').innerHTML=(showPrice()?R:R.filter((_,i)=>i!==3)).map(([l,v,s2,c,t])=>'<button class="'+c+'" data-view="'+t+'"><small>'+h(l)+'</small><b>'+h(v)+'</b><small>'+h(s2)+'</small></button>').join('');
     return;}
   $('kpis').innerHTML=(showPrice()?K:K.filter((_,i)=>i!==3)).map(([l,v,s2,c,t])=>'<button class="'+c+'" data-tab="'+t+'"><small>'+h(l)+'</small><b>'+h(v)+'</b><small>'+h(s2)+'</small></button>').join('');
+}
+function stageDate(d){const s=parseD(S.project.ganttStart);if(!s)return'';const x=new Date(s);x.setDate(x.getDate()+d-1);return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');}
+function renderStages(){
+  const L=stageList(S);if(stage&&!L.some(g=>g.id===stage))stage='';
+  const lbl={done:'Đã nghiệm thu',late:'Quá lịch',cur:'Đang làm theo lịch','':'Chưa đến lịch'};
+  $('phases').innerHTML=L.length?L.map(g=>'<li class="'+g.state+(stage===g.id?' sel':'')+'"><button data-stage="'+h(g.id)+'" aria-pressed="'+(stage===g.id)+'" title="'+h(g.name+' · '+lbl[g.state]+' · '+stageDate(g.c[0])+'–'+stageDate(g.c[1]))+'"><b>GĐ'+h(g.no)+' · '+h(stageDate(g.c[0]))+'</b>'+h(g.short)+'</button></li>').join('')
+    :'<li style="grid-column:1/-1">Chưa có lịch 10 giai đoạn nghiệm thu. Ban QLDA nhập tab TienDo (NT01–NT10).</li>';
+  const g=L.find(x=>x.id===stage);
+  $('stageInfo').innerHTML=g?'<p class="msg info"><b>'+h(g.name)+'</b> · '+h(lbl[g.state])+' · lịch '+h(stageDate(g.c[0]))+'–'+h(stageDate(g.c[1]))+(g.a&&g.a[1]?' · nghiệm thu thực tế '+h(stageDate(g.a[1])):'')+' · '+g.items+' hạng mục BOQ liên quan (bảng dưới đã lọc). <button class="lnk" data-stage="" style="color:#05584f">Bỏ chọn giai đoạn</button></p>':'';
 }
 const earlyMode=()=>!S.objects.some(o=>Number(o.act)>0)&&!Object.keys(S.po||{}).length&&!Object.keys(S.defects||{}).length;
 const ty=v=>v>=1e9?(Math.round(v/1e7)/100).toLocaleString('vi-VN')+' tỷ':money(v);
@@ -128,10 +139,10 @@ function render(){
   if(!S)return;
   renderViews();renderHero();renderDecisions();renderStrip();renderLog();
   $('tabs').innerHTML=labels.map((l,i)=>(i===2&&U.role==='nt')?'':'<button role="tab" aria-selected="'+(mode===i)+'" class="btn '+(mode===i?'active':'')+'" data-tab="'+i+'">'+h(l)+'</button>').join('');
-  const area=$('area').value,q=norm($('q').value);
+  const fF=$('fFloor').value,fT=$('fTrade').value,q=norm($('q').value);
   const vis=S.objects.filter(o=>canSee(U,o));
   let rows=[];
-  const match=(o,extra)=>o&&(!area||o.area===area)&&(!q||norm([o.name,o.code,o.area,o.trade,curMat(o),o.order,o.docs,o.ev,...(extra||[])].join(' ')).includes(q));
+  const match=(o,extra)=>o&&(!fF||String(o.floor)===fF)&&(!fT||o.trade===fT)&&(!stage||stagesOf(o).includes(stage))&&(!q||norm([o.name,o.code,o.area,o.trade,curMat(o),o.order,o.docs,o.ev,...(extra||[])].join(' ')).includes(q));
   if(mode===0)vis.forEach(o=>{if(match(o))rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o)+'<td>'+bar(o.act,o.plan)+'</td><td>'+tag(o.order,Number(o.orderWarn)?'warn':'')+'</td><td>'+h(o.accept)+'</td><td>'+h(lastEdit(o))+'</td></tr>');});
   if(mode===1)S.changes.slice().sort((a,b)=>dt(b.at)-dt(a.at)).forEach(c=>{const o=objOf(c.obj);if(!o||!canSee(U,o)||!match(o,[c.id,c.before,c.after,c.reason,c.kind]))return;
     rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o,c.id+' · '+o.area)+'<td>'+h(c.at)+'</td><td>'+tag(c.sev,c.sev==='Lớn'?'warn':'')+'</td><td>'+h(c.before)+' → '+h(c.after)+'</td><td>'+(showPrice()?h(c.impact):'Ẩn theo quyền')+'</td><td>'+tag(c.status,statusCls(c.status))+'</td></tr>');});
@@ -141,7 +152,7 @@ function render(){
   if(mode===4)vis.forEach(o=>{if(match(o)){const fs=(S.files||[]).filter(f=>f.obj===o.id);rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o)+'<td>'+h(fmtPct(o.act))+'</td><td>'+h(o.accept)+'</td><td>'+tag(o.docs,Number(o.docsWarn)?'warn':'')+'</td><td>'+h(o.ev||'')+(fs.length?'<br><small>'+fs.length+' tệp đã tải</small>':'')+'</td></tr>');}});
   $('title').textContent=titles[mode]+' · '+rows.length;
   $('tbl').innerHTML='<thead><tr>'+heads[mode].split('|').map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="6">'+(S.objects.length?'Không có kết quả. Hãy đổi bộ lọc hoặc bấm Xóa lọc.':'Dự án chưa có hạng mục. Ban QLDA bấm “Thêm hạng mục” để bắt đầu.')+'</td></tr>')+'</tbody>';
-  $('foot').textContent='Chọn một dòng để mở hồ sơ. Vạch đứng trên thanh tiến độ là kế hoạch. Tiến độ gói = Σ(trọng số × % hoàn thành) / Σ trọng số. Bộ lọc bảng không làm đổi thẻ tiến độ phía trên.';
+  $('foot').textContent='Chọn một dòng để mở hồ sơ. Vạch đứng trên thanh tiến độ là kế hoạch. Tiến độ gói = Σ(trọng số × % hoàn thành) / Σ trọng số. Bộ lọc tầng, nhóm việc và giai đoạn chỉ lọc bảng, không làm đổi thẻ tiến độ phía trên.';
   if(view==='matrix')renderMatrix();if(view==='gantt')renderGantt();if(view==='cost')renderCost();if(view==='alerts')renderAlerts();
   if($('panel').open){if($('panel').dataset.pdec)openDec($('panel').dataset.pdec,lastFocus,true);else if($('panel').dataset.pobj)openObj($('panel').dataset.pobj,lastFocus,true);}
 }
@@ -364,9 +375,10 @@ function openTodoForm(id){
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fget],[data-fclose],[data-addobj],[data-logedit],[data-logsave],[data-todoedit],[data-todosave],#logAdd,#editW,#clear,#runTests,#addObj,#auditBtn');
+  const t=e.target.closest('[data-tab],[data-stage],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fget],[data-fclose],[data-addobj],[data-logedit],[data-logsave],[data-todoedit],[data-todosave],#logAdd,#editW,#clear,#runTests,#addObj,#auditBtn');
   if(!t)return;const ds=t.dataset;
   if(ds.tab!=null){mode=+ds.tab;render();return;}
+  if(ds.stage!=null){stage=stage===ds.stage?'':ds.stage;render();if(stage)$('title').scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(ds.view){view=ds.view;render();if(view==='tests')runTests();return;}
   if(ds.close!=null){$('panel').close();return;}
   if(ds.jump){e.preventDefault();$(ds.jump).scrollIntoView({block:'start'});return;}
@@ -413,15 +425,15 @@ document.addEventListener('click',async e=>{
   if(ds.addobj!=null){const g=id=>$(id).value.trim();const mat=g('aoMat');
     const r=await act('addObject',{code:g('aoCode'),name:g('aoName'),area:g('aoArea'),floor:g('aoFloor'),trade:g('aoTrade'),owner:g('aoOwner'),need:g('aoNeed'),plan:g('aoPlan'),act:g('aoAct'),w:g('aoW'),material:mat},'Đang lưu hạng mục…');
     if(r.code===200){$('fdlg').close();toast(msg({code:200,msg:'Đã thêm hạng mục.'}));}else $('aoMsg').innerHTML=msg(r);return;}
-  if(t.id==='clear'){$('area').value='';$('q').value='';render();return;}
+  if(t.id==='clear'){$('fFloor').value='';$('fTrade').value='';stage='';$('q').value='';render();return;}
   if(t.id==='runTests'){runTests();return;}
   if(t.id==='auditBtn'){const r=await act('verifyAudit',{},'Đang kiểm chuỗi nhật ký…');$('auditOut').innerHTML=r.code===200?(r.ok?'<p class="msg ok">Chuỗi nhật ký nguyên vẹn · '+h(r.total)+' dòng.</p>':'<p class="msg err">'+h(r.msg)+'</p>'):msg(r);return;}
 });
 document.addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='logQ')renderLog();if(e.target.dataset&&e.target.dataset.w!=null)applyWeightInputs();});
 document.addEventListener('change',e=>{const id=e.target.id;
-  if(id==='area')render();if(id==='logFloor'||id==='logState')renderLog();if(id==='scope'){scope=e.target.value;renderHero();}
+  if(id==='fFloor'||id==='fTrade')render();if(id==='logFloor'||id==='logState')renderLog();if(id==='scope'){scope=e.target.value;renderHero();}
   if(id==='rvA'||id==='rvB')cmpRevs();if(id==='tlType')renderTL();
-  if(id==='proj'){if($('panel').open)$('panel').close();scope='';$('area').value='';load(e.target.value);}});
+  if(id==='proj'){if($('panel').open)$('panel').close();scope='';stage='';$('fFloor').value='';$('fTrade').value='';load(e.target.value);}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.click,td[data-cell]'))e.target.click();});
 $('panel').addEventListener('close',()=>{delete $('panel').dataset.pdec;delete $('panel').dataset.pobj;if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
 $('wdlg').addEventListener('close',()=>{if(wBackup){wBackup.forEach(([id,w])=>{const o=objOf(id);if(o)o.w=w;});wBackup=null;renderHero();}if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});

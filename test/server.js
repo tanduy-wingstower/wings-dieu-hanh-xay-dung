@@ -78,7 +78,11 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  const td=g.__sheets.TienDo,hd=td.rows[0];const row=hd.map(k=>({projectId:'WT0607',id:'NT01',name:'GĐ1 Đục sàn',cStart:32,cEnd:34}[k]??''));td.rows.push(row);
  as('nt@2nt.vn');ok(ui.api('stageAccept','WT0607',{id:'NT01',end:'05/12/2026',note:'BB'}).result.code===403,'Nhà thầu không ghi nghiệm thu giai đoạn');
  as('duy@vi-du.vn');r=ui.api('stageAccept','WT0607',{id:'NT01',end:'05/12/2026',note:'BB-NT01'});const ai=hd.indexOf('aEnd');
- ok(r.result.code===200&&r.state.gantt.find(x=>x.id==='NT01').a[1]===34&&td.rows.some(x=>x[hd.indexOf('id')]==='NT01'&&String(x[ai])==='34'),'Ghi nghiệm thu GĐ1 → TienDo cột aEnd = ngày 34');}
+ ok(r.result.code===200&&r.state.gantt.find(x=>x.id==='NT01').a[1]===34&&td.rows.some(x=>x[hd.indexOf('id')]==='NT01'&&String(x[ai])==='34'),'Ghi nghiệm thu GĐ1 → TienDo cột aEnd = ngày 34');
+ ok(g.__sheets.NghiemThu.rows.length===2&&g.__sheets.NghiemThu.rows[1].includes('NT01'),'Biên bản ghi bền vào tab NghiemThu');
+ const oid=r.state.objects[0].id;as('duy@vi-du.vn');const rp=ui.api('reportSave','WT0607',{date:'05/12/2026',work:'Lắp khung trần',obj:oid,pct:45});
+ as('duy@vi-du.vn');const rv=ui.api('reportVerify','WT0607',{id:rp.result.id,ok:true});const dt=g.__sheets.DoiTuong;
+ ok(rp.result.code===200&&rv.result.code===200&&rv.state.objects.find(o=>o.id===oid).act===45&&g.__sheets.BaoCao.rows.length===2&&dt.rows.some(x=>String(x[dt.rows[0].indexOf('act')])==='45'),'Báo cáo công trường: ghi, QLDA/GS xác nhận → % vào DoiTuong ('+rp.result.code+'/'+(rv.result&&rv.result.code)+')');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

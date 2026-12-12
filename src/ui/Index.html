@@ -189,6 +189,13 @@ code{font-size:12px}
   <section id="mxDetail" style="margin-top:16px"><small>Chọn một ô để xem công việc trong ô đó.</small></section>
 </main>
 
+<main id="v-site" class="hidden">
+  <div class="row"><h1>Báo cáo công trường</h1><small>2NT ghi · Giám sát xác nhận · % lũy kế mới vào tiến độ</small></div>
+  <div id="siteForm" style="margin-top:16px"></div>
+  <section class="list" style="margin-top:16px"><div class="scroll"><table id="siteTbl"></table></div></section>
+  <footer>Báo cáo đã xác nhận không sửa; nếu sai, ghi báo cáo mới với % lũy kế đúng và Giám sát xác nhận lại. Mọi thao tác vào nhật ký có băm.</footer>
+</main>
+
 <main id="v-log" class="hidden">
   <div class="row"><h1>Sổ thay đổi &amp; việc chờ</h1><button class="btn primary" id="logAdd" style="padding:9px 14px;border-radius:8px">+ Ghi thay đổi</button></div>
   <p style="margin:6px 0 0"><small>Ghi theo tầng và khu vực như trong mail, biên bản họp. Ô “BOQ / hạng mục” gắn khi có BOQ để đối chiếu khối lượng và chi phí.</small></p>
@@ -212,9 +219,9 @@ code{font-size:12px}
 </main>
 
 <main id="v-gantt" class="hidden">
-  <div class="row"><h1>Tiến độ 10 giai đoạn nghiệm thu</h1><small>Lịch hiện hành theo HĐ 2NT · thực tế hiện khi có biên bản nghiệm thu</small></div>
+  <div class="row"><h1>Tiến độ 10 giai đoạn nghiệm thu</h1><small>Lịch theo Phụ lục 02 HĐ 2NT (RV01) · CB = việc chuẩn bị · thực tế hiện khi có biên bản</small></div>
   <section class="list" style="margin-top:20px"><div class="scroll"><div class="gantt" id="gantt"></div></div>
-  <div class="legend"><span><i style="background:#c9d5db"></i>Kế hoạch gốc</span><span><i style="background:#6c8b99"></i>Điều chỉnh đã duyệt</span><span><i style="background:#13ac96"></i>Thực tế</span><span><i style="background:repeating-linear-gradient(45deg,#dc9946,#dc9946 3px,#fff0df 3px,#fff0df 6px)"></i>Dự báo</span><span><i style="background:#a3241a"></i>Đường găng</span><span><i style="background:#173340;width:2px"></i>Ngày chốt 12/12</span></div></section>
+  <div class="legend"><span><i style="background:#c9d5db"></i>Kế hoạch gốc</span><span><i style="background:#6c8b99"></i>Điều chỉnh đã duyệt</span><span><i style="background:#13ac96"></i>Thực tế</span><span><i style="background:repeating-linear-gradient(45deg,#dc9946,#dc9946 3px,#fff0df 3px,#fff0df 6px)"></i>Dự báo</span><span><i style="background:#a3241a"></i>Đường găng</span><span><i style="background:#173340;width:2px"></i>Hôm nay</span></div></section>
   <footer>Lịch liên tục, quan hệ kết thúc–bắt đầu. Đường đỏ là đường găng. Vạch đứng là ngày chốt báo cáo.</footer>
 </main>
 

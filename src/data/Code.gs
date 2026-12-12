@@ -175,7 +175,6 @@ function bootstrap(pid){
 function api(action,pid,args){
   var u=currentUser_();if(!u.ok)return{code:401,msg:'Chưa đăng nhập hoặc chưa được cấp quyền.'};
   args=args||{};
-  if(action==='seedDemo'){if(!u.isAdmin)return{code:403,msg:'Chỉ quản trị.'};return seedDemo(u);}
   var lock=LockService.getScriptLock();
   try{lock.waitLock(30000);}catch(e){return{code:409,msg:'Hệ thống đang bận ghi, thử lại sau vài giây.'};}
   try{
@@ -234,7 +233,7 @@ function verify_(S,pid,u,a,actor){
   return{code:404,msg:'Không tìm thấy tệp.'};
 }
 
-/* ---------- dữ liệu minh họa: chạy lại an toàn, chỉ đụng dự án DEMO ---------- */
+/* ---------- dữ liệu minh họa: chỉ dùng cho bộ kiểm thử (test/server.js), không có nút gọi trên app ---------- */
 function seedDemo(u){
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{

@@ -27,7 +27,7 @@ add({email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',active:'TRUE'});add({emai
 add({email:'gs@vi-du.vn',name:'Giám sát',role:'gs',active:'TRUE'});add({email:'duy@vi-du.vn',name:'Duy',role:'qlda+gs',active:'TRUE'});add({email:'nghi@2nt.vn',name:'Đã nghỉ',role:'nt',active:'FALSE'});
 as('nghi@2nt.vn');ok(ui.doGet().name==='Denied','Thành viên active=FALSE bị từ chối');
 // 5. Nạp DEMO
-as('owner@vi-du.vn');let r=ui.api('seedDemo','DEMO',{});if(r.code!==200)console.log(JSON.stringify(r).slice(0,300));ok(r.code===200&&r.state.objects.length===5,'Nạp dữ liệu minh họa');
+as('owner@vi-du.vn');vm.runInContext('seedDemo',data)({email:'owner@vi-du.vn'});ok(ui.api('seedDemo','DEMO',{}).result?.code!==200,'App không còn lệnh nạp dữ liệu minh họa');let r=ui.bootstrap('DEMO');if(r.code!==200)console.log(JSON.stringify(r).slice(0,300));ok(r.code===200&&r.state.objects.length===5,'Nạp dữ liệu minh họa');
 let p=vm.runInContext('progress',data)(r.state);ok(p.act===70&&p.plan===78,'Đọc lại từ Sheet: tiến độ 70/78');
 // 6. Phân quyền nhà thầu (lọc ở máy chủ)
 as('nt@2nt.vn');r=ui.bootstrap('DEMO');

@@ -47,7 +47,6 @@ async function act(action,args,text){
 function showFatal(t){$('fatal').innerHTML='<section style="margin:40px auto;max-width:640px"><h2>Chưa mở được dữ liệu</h2><p class="msg err" style="margin-top:12px">'+h(t)+'</p><button class="btn primary" onclick="location.reload()" style="padding:9px 14px">Tải lại</button></section>';$('fatal').classList.remove('hidden');}
 
 /* ---------- khung trang ---------- */
-for(let j=0;j<22;j++)$('lines').insertAdjacentHTML('beforeend','<path d="M20 '+(46+j*10)+'L115 '+(10+j*11)+'L180 '+(39+j*10)+'"/>');
 function setupChrome(){
   const P=S.project;
   $('psub').textContent=P.subtitle||P.name;
@@ -60,7 +59,6 @@ function setupChrome(){
   $('phaseSel').innerHTML='<option>Giai đoạn '+String(ph).padStart(2,'0')+' · '+h(PHASES[ph-1])+'</option>';
   $('dateSel').innerHTML='<option>Ngày chốt '+h(S.asOf)+'</option>';
   $('addObj').classList.toggle('hidden',!has('qlda','cdt','admin'));
-  $('seedBtn').classList.toggle('hidden',!U.isAdmin);
   const a=$('area'),keep=a.value;a.length=1;for(const x of new Set(S.objects.map(o=>o.area).filter(String)))a.add(new Option(x,x));a.value=keep;
 }
 function renderViews(){
@@ -346,7 +344,7 @@ function openTodoForm(id){
 
 /* ---------- sự kiện ---------- */
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fget],[data-fclose],[data-addobj],[data-logedit],[data-logsave],[data-todoedit],[data-todosave],#logAdd,#editW,#clear,#runTests,#addObj,#seedBtn,#auditBtn');
+  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fget],[data-fclose],[data-addobj],[data-logedit],[data-logsave],[data-todoedit],[data-todosave],#logAdd,#editW,#clear,#runTests,#addObj,#auditBtn');
   if(!t)return;const ds=t.dataset;
   if(ds.tab!=null){mode=+ds.tab;render();return;}
   if(ds.view){view=ds.view;render();if(view==='tests')runTests();return;}
@@ -398,7 +396,6 @@ document.addEventListener('click',async e=>{
   if(t.id==='clear'){$('area').value='';$('q').value='';render();return;}
   if(t.id==='runTests'){runTests();return;}
   if(t.id==='auditBtn'){const r=await act('verifyAudit',{},'Đang kiểm chuỗi nhật ký…');$('auditOut').innerHTML=r.code===200?(r.ok?'<p class="msg ok">Chuỗi nhật ký nguyên vẹn · '+h(r.total)+' dòng.</p>':'<p class="msg err">'+h(r.msg)+'</p>'):msg(r);return;}
-  if(t.id==='seedBtn'){const r=await act('seedDemo',{},'Đang nạp dữ liệu minh họa…');toast(msg(r));return;}
 });
 document.addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.id==='logQ')renderLog();if(e.target.dataset&&e.target.dataset.w!=null)applyWeightInputs();});
 document.addEventListener('change',e=>{const id=e.target.id;

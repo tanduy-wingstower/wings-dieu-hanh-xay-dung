@@ -1,0 +1,358 @@
+<script>
+/* Wings Tower · Điều hành xây dựng · phần giao diện (chạy trong trình duyệt).
+   Hàm nghiệp vụ (progress, resolve, canSee, …) được máy chủ nhúng từ Logic.gs nên trình duyệt và máy chủ dùng chung một mã. */
+const $=id=>document.getElementById(id);
+let S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',lastFocus=null,wBackup=null;
+const views=[['overview','Điều hành'],['gantt','Tiến độ'],['cost','Chi phí'],['matrix','Ma trận phạm vi'],['alerts','Cảnh báo'],['tests','Kiểm thử nghiệm thu']];
+const labels=['Tổng quan','Sửa đổi','Đang lựa chọn','Đặt hàng','Nghiệm thu & bằng chứng'];
+const titles=['Tiến độ từng hạng mục','Lịch sử điều chỉnh','So sánh phương án','Vật liệu và giao hàng','Đối chiếu hồ sơ'];
+const heads=['Hạng mục|Thi công|Đặt hàng|Nghiệm thu|Sửa gần nhất','Hạng mục|Ngày sửa|Mức độ|Trước → Sau|Tác động|Trạng thái','Hạng mục|Phương án A|Phương án B|Khuyến nghị|Hạn · người duyệt','Hạng mục|Vật liệu hiện hành|Đơn hàng|Đã nhận|Cần tại công trường|Theo dõi','Hạng mục|Thi công|Nghiệm thu|Hồ sơ|Bằng chứng'];
+const tag=(t,cls)=>'<span class="tag '+(cls||'')+'">'+h(t)+'</span>';
+const fmtPct=v=>(Math.round(v*10)/10).toLocaleString('vi-VN')+'%';
+const bar=(a,p)=>'<b>'+h(fmtPct(a))+'</b> / '+h(fmtPct(p))+'<label class="track"><i style="width:'+Math.min(100,a)+'%"></i><em style="left:'+Math.min(100,p)+'%"></em></label>';
+const objOf=id=>S.objects.find(o=>o.id===id);
+const nameCell=(o,sub)=>'<td><button class="name">'+h(o.name)+' ↗</button><br><small>'+h(sub||o.code+' · '+o.area)+'</small></td>';
+const statusCls=s=>/Chờ|bổ sung|phát hành|Đang trình/.test(s)?'warn':/Từ chối/.test(s)?'grey':'';
+const has=(...r)=>U&&r.includes(U.role)||(U&&U.isAdmin&&r.includes('admin'));
+const showPrice=()=>canSeePrice(U);
+const lastEdit=o=>{const cs=S.changes.filter(c=>c.obj===o.id).sort((a,b)=>dt(b.at)-dt(a.at));return cs[0]?cs[0].at:'—';};
+const msg=(r,okText)=>r&&r.code===200?'<p class="msg ok">'+h(r.msg||okText||'Đã ghi.')+'</p>':'<p class="msg err">'+h(r&&r.code?r.code+' · ':'')+h(r&&r.msg||'Không ghi được.')+'</p>';
+function received(o){const ks=poOf(S,o.id);if(!ks.length)return o.received||'—';return ks.map(k=>poSum(S,k).delivered+'/'+S.po[k].ordered+' '+S.po[k].unit).join(' · ');}
+
+/* ---------- gọi máy chủ ---------- */
+function call(fn,...args){return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));}
+function busy(on,text){$('busy').classList.toggle('hidden',!on);if(text)$('busyText').textContent=text;}
+function toast(html){$('toast').innerHTML=html;$('toast').classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.add('hidden'),6000);}
+function applyBoot(b){
+  if(!b||b.code!==200){showFatal(b&&b.msg||'Không tải được dữ liệu.');return false;}
+  S=b.state;U=b.user;PID=b.pid;PROJECTS=b.projects;
+  S.objects.forEach(o=>{o.act=Number(o.act)||0;o.plan=Number(o.plan)||0;});
+  return true;
+}
+async function load(pid){
+  busy(true,'Đang tải dữ liệu từ Google Sheet…');
+  try{if(applyBoot(await call('bootstrap',pid||null))){setupChrome();render();}}
+  catch(e){showFatal('Lỗi kết nối: '+e.message+'. Kiểm tra mạng rồi tải lại trang. Dữ liệu chưa ghi sẽ không bị mất trên Sheet.');}
+  finally{busy(false);}
+}
+/* Mọi thao tác ghi đi qua đây: máy chủ khóa, kiểm quyền, ghi Sheet, ghi nhật ký rồi trả về trạng thái mới. */
+async function act(action,args,text){
+  busy(true,text||'Đang ghi…');
+  try{const b=await call('api',action,PID,args||{});
+    if(b.code!==200){return{code:b.code,msg:b.msg};}
+    applyBoot(b);setupChrome();render();return b.result||{code:200};}
+  catch(e){return{code:0,msg:'Lỗi kết nối, chưa ghi được. Thử lại sau. ('+e.message+')'};}
+  finally{busy(false);}
+}
+function showFatal(t){$('fatal').innerHTML='<section style="margin:40px auto;max-width:640px"><h2>Chưa mở được dữ liệu</h2><p class="msg err" style="margin-top:12px">'+h(t)+'</p><button class="btn primary" onclick="location.reload()" style="padding:9px 14px">Tải lại</button></section>';$('fatal').classList.remove('hidden');}
+
+/* ---------- khung trang ---------- */
+for(let j=0;j<22;j++)$('lines').insertAdjacentHTML('beforeend','<path d="M20 '+(46+j*10)+'L115 '+(10+j*11)+'L180 '+(39+j*10)+'"/>');
+function setupChrome(){
+  const P=S.project;
+  $('psub').textContent=P.subtitle||P.name;
+  $('demoTag').classList.toggle('hidden',!P.isDemo);
+  $('asof').textContent='Ngày chốt '+S.asOf.replace(' ','　');
+  $('who').innerHTML=h(U.name||U.email)+' · <b>'+h(U.roleName)+'</b>'+(U.role==='nt'&&U.scope?' ('+h(U.scope)+')':'')+(U.isAdmin?' · quản trị':'');
+  $('proj').innerHTML=PROJECTS.map(p=>'<option value="'+h(p.id)+'" '+(p.id===PID?'selected':'')+'>Dự án: '+h(p.name)+(p.isDemo&&!/minh họa/.test(p.name)?' (minh họa)':'')+'</option>').join('');
+  const ph=(P.phaseCurrent||8);
+  $('phaseLbl').textContent='Giai đoạn '+String(ph).padStart(2,'0')+' / 10　•　'+PHASES[ph-1];
+  $('phaseSel').innerHTML='<option>Giai đoạn '+String(ph).padStart(2,'0')+' · '+h(PHASES[ph-1])+'</option>';
+  $('dateSel').innerHTML='<option>Ngày chốt '+h(S.asOf)+'</option>';
+  $('addObj').classList.toggle('hidden',!has('qlda','cdt','admin'));
+  $('seedBtn').classList.toggle('hidden',!U.isAdmin);
+  const a=$('area'),keep=a.value;a.length=1;for(const x of new Set(S.objects.map(o=>o.area).filter(String)))a.add(new Option(x,x));a.value=keep;
+}
+function renderViews(){
+  const vs=views.filter(([k])=>!(k==='cost'&&!showPrice()));
+  $('views').innerHTML=vs.map(([k,l])=>'<button class="btn '+(view===k?'active':'')+'" data-view="'+k+'">'+h(l)+'</button>').join('');
+  views.forEach(([k])=>$('v-'+k).classList.toggle('hidden',view!==k));}
+
+function renderStrip(){
+  const ph=S.project.phaseCurrent||8;
+  $('phases').innerHTML=PHASES.map((n,i)=>'<li class="'+(i<ph-1?'done':i===ph-1?'cur':'')+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+h(n)+'</li>').join('');
+  const pk=Object.keys(S.po),short=pk.filter(k=>poSum(S,k).notDelivered>0),openD=Object.keys(S.defects).filter(k=>S.defects[k].status!=='Đã đóng'),miss=S.objects.filter(o=>Number(o.docsWarn)).length,
+   approvedCost=S.costEvents.reduce((a,e)=>a+Number(e.amount),0),pendCost=S.changes.filter(c=>/Chờ|chờ phát hành/.test(c.status)).reduce((a,c)=>a+(Number(c.cost)||0),0);
+  const dName=k=>{const d=S.defects[k],o=objOf(d.obj);return k+(o?' · '+o.name:'');};
+  const K=[['Đơn hàng giao thiếu',short.length,short.length?short.map(k=>k+' còn '+poSum(S,k).notDelivered+' '+S.po[k].unit).join(' · '):'Không còn thiếu',short.length?'w':'',3],
+   ['Lỗi chưa đóng',openD.length,openD.length?openD.slice(0,2).map(dName).join(' · '):'Đã đóng hết',openD.length?'r':'',4],
+   ['Hồ sơ thiếu',miss,'trên '+S.objects.length+' hạng mục',miss?'w':'',4],
+   ['Phát sinh đã duyệt',money(approvedCost),'Chờ duyệt thêm '+money(pendCost),'',1],
+   ['Thay đổi',S.changes.length,S.changes.filter(c=>c.status==='Đã duyệt').length+' đã duyệt · '+S.changes.filter(c=>c.status!=='Đã duyệt').length+' chưa xong','',1]];
+  $('kpis').innerHTML=(showPrice()?K:K.filter((_,i)=>i!==3)).map(([l,v,s2,c,t])=>'<button class="'+c+'" data-tab="'+t+'"><small>'+h(l)+'</small><b>'+h(v)+'</b><small>'+h(s2)+'</small></button>').join('');
+}
+function renderHero(){
+  const areas=[...new Set(S.objects.map(o=>o.area).filter(String))];
+  if(scope&&!areas.includes(scope))scope='';
+  const p=progress(S,scope?o=>o.area===scope:null);
+  const scopeName=scope?'Phạm vi '+scope:'Toàn gói';
+  let html='<div class="row" style="justify-content:flex-start;gap:8px"><small>TIẾN ĐỘ '+h(scopeName.toUpperCase())+'</small>'+
+   '<select id="scope" aria-label="Phạm vi thẻ tiến độ"><option value="">Toàn gói</option>'+areas.map(a=>'<option '+(a===scope?'selected':'')+'>'+h(a)+'</option>').join('')+'</select>'+
+   '<button class="lnk" id="editW">Trọng số'+(S.weightsLocked?'':' (chưa khóa)')+'</button></div>';
+  if(!p.ok)html+='<p style="margin:18px 0"><strong style="font-size:26px">Chưa đủ dữ liệu</strong><br>'+h(p.why)+'</p>';
+  else html+='<strong>'+h(fmtPct(p.act))+'</strong>　/ kế hoạch '+h(fmtPct(p.plan))+'<br>'+(p.gap<0?'Chậm '+h(tr(Math.round(-p.gap*10)/10))+' điểm phần trăm':p.gap>0?'Vượt '+h(tr(Math.round(p.gap*10)/10))+' điểm phần trăm':'Đúng kế hoạch')+
+   '<label class="track"><i style="width:'+p.act+'%"></i><em style="left:'+p.plan+'%"></em></label>';
+  const F=S.forecast||{};
+  html+=F.date?'<small>Bàn giao dự kiến</small><br><b>'+h(F.date)+'</b>'+(F.lateDays!=null&&S.baseline?'　·　'+(F.lateDays>0?'Muộn '+F.lateDays+' ngày lịch':F.lateDays<0?'Sớm '+(-F.lateDays)+' ngày lịch':'Đúng hạn')+' so với '+h(S.baseline.slice(0,5)):'')+'<br><small>Nguồn dự báo: '+h(F.source)+'</small>'
+   :'<small>Bàn giao dự kiến</small><br><b>Chưa có dự báo</b><br><small>Ban QLDA nhập ngày dự báo trong tab DuAn. Hệ thống không tự suy đoán.</small>';
+  $('hero').innerHTML=html;
+  $('fresh').textContent='Cập nhật gần nhất '+(S.lastUpdate||'—')+' · ngưỡng dữ liệu cũ 48 giờ';
+}
+function renderDecisions(){
+  const box=$('decBox');
+  if(U.role==='nt'){box.innerHTML='<h2>Cần lãnh đạo quyết định</h2><p class="msg info" style="margin-top:14px">Vai trò nhà thầu không xem danh sách quyết định của chủ đầu tư.</p>';return;}
+  const ds=openDecisions(S);
+  box.innerHTML='<div class="row"><h2>Cần lãnh đạo quyết định</h2>'+tag(String(ds.length).padStart(2,'0')+' việc',ds.length?'warn':'')+'</div>'+
+   (ds.length?ds.slice(0,2).map(d=>'<button class="decision" data-dec="'+h(d.id)+'"><div class="row"><b>'+h(d.title)+' ↗</b>'+tag(d.dueLabel,d.urgent?'warn':'')+'</div><small>'+h(d.summary)+'</small><br><small>Hạn '+h(d.due||'chưa đặt')+' · Trình: '+h(d.by)+'</small></button>').join('')+(ds.length>2?'<button class="btn" data-tab="2" style="margin-top:8px">Xem thêm '+(ds.length-2)+' việc</button>':'')
+   :'<p class="msg ok" style="margin-top:14px">Không còn hồ sơ chờ lãnh đạo quyết định.</p>');
+}
+function render(){
+  if(!S)return;
+  renderViews();renderHero();renderDecisions();renderStrip();
+  $('tabs').innerHTML=labels.map((l,i)=>(i===2&&U.role==='nt')?'':'<button role="tab" aria-selected="'+(mode===i)+'" class="btn '+(mode===i?'active':'')+'" data-tab="'+i+'">'+h(l)+'</button>').join('');
+  const area=$('area').value,q=norm($('q').value);
+  const vis=S.objects.filter(o=>canSee(U,o));
+  let rows=[];
+  const match=(o,extra)=>o&&(!area||o.area===area)&&(!q||norm([o.name,o.code,o.area,o.trade,curMat(o),o.order,o.docs,o.ev,...(extra||[])].join(' ')).includes(q));
+  if(mode===0)vis.forEach(o=>{if(match(o))rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o)+'<td>'+bar(o.act,o.plan)+'</td><td>'+tag(o.order,Number(o.orderWarn)?'warn':'')+'</td><td>'+h(o.accept)+'</td><td>'+h(lastEdit(o))+'</td></tr>');});
+  if(mode===1)S.changes.slice().sort((a,b)=>dt(b.at)-dt(a.at)).forEach(c=>{const o=objOf(c.obj);if(!o||!canSee(U,o)||!match(o,[c.id,c.before,c.after,c.reason,c.kind]))return;
+    rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o,c.id+' · '+o.area)+'<td>'+h(c.at)+'</td><td>'+tag(c.sev,c.sev==='Lớn'?'warn':'')+'</td><td>'+h(c.before)+' → '+h(c.after)+'</td><td>'+(showPrice()?h(c.impact):'Ẩn theo quyền')+'</td><td>'+tag(c.status,statusCls(c.status))+'</td></tr>');});
+  if(mode===2&&U.role!=='nt')openDecisions(S).forEach(d=>{const o=objOf(d.obj);if(!match(o,[d.id,d.cr,...d.opts.map(x=>x.name+' '+x.id)]))return;
+    rows.push('<tr class="click" tabindex="0" data-dec="'+d.id+'">'+nameCell(o,d.id+' · '+d.cr+' · '+o.area)+d.opts.slice(0,2).map(x=>'<td>'+h(x.id)+' · '+h(x.desc)+'<br><small>'+h(money(x.price))+' · giao '+h(x.deliver||'—')+'</small></td>').join('')+'<td>'+h(d.rec)+'</td><td>'+h(d.due||'—')+'<br><small>'+h(d.approver)+'</small></td></tr>');});
+  if(mode===3)vis.forEach(o=>{if(match(o))rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o)+'<td>'+h(curMat(o))+'</td><td>'+tag(o.order,Number(o.orderWarn)?'warn':'')+'</td><td>'+h(received(o))+'</td><td>'+h(o.need)+'</td><td style="white-space:normal;min-width:260px">'+h(o.track)+'</td></tr>');});
+  if(mode===4)vis.forEach(o=>{if(match(o)){const fs=(S.files||[]).filter(f=>f.obj===o.id);rows.push('<tr class="click" tabindex="0" data-obj="'+o.id+'">'+nameCell(o)+'<td>'+h(fmtPct(o.act))+'</td><td>'+h(o.accept)+'</td><td>'+tag(o.docs,Number(o.docsWarn)?'warn':'')+'</td><td>'+h(o.ev||'')+(fs.length?'<br><small>'+fs.length+' tệp đã tải</small>':'')+'</td></tr>');}});
+  $('title').textContent=titles[mode]+' · '+rows.length;
+  $('tbl').innerHTML='<thead><tr>'+heads[mode].split('|').map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="6">'+(S.objects.length?'Không có kết quả. Hãy đổi bộ lọc hoặc bấm Xóa lọc.':'Dự án chưa có hạng mục. Ban QLDA bấm “Thêm hạng mục” để bắt đầu.')+'</td></tr>')+'</tbody>';
+  $('foot').textContent='Chọn một dòng để mở hồ sơ. Vạch đứng trên thanh tiến độ là kế hoạch. Tiến độ gói = Σ(trọng số × % hoàn thành) / Σ trọng số. Bộ lọc bảng không làm đổi thẻ tiến độ phía trên.';
+  if(view==='matrix')renderMatrix();if(view==='gantt')renderGantt();if(view==='cost')renderCost();if(view==='alerts')renderAlerts();
+  if($('panel').open){if($('panel').dataset.pdec)openDec($('panel').dataset.pdec,lastFocus,true);else if($('panel').dataset.pobj)openObj($('panel').dataset.pobj,lastFocus,true);}
+}
+
+/* ---------- ngăn hồ sơ ---------- */
+const closeBtn='<button class="btn" data-close style="padding:7px 12px">Đóng ×</button>';
+function openObj(id,trigger,keepScroll){
+  const o=objOf(id),P=$('panel');if(!keepScroll)lastFocus=trigger||document.activeElement;
+  const top=keepScroll?P.querySelector('.body')&&P.querySelector('.body').scrollTop:0;
+  delete P.dataset.pdec;
+  if(!o||!canSee(U,o)){P.innerHTML='<div class="head"><div class="row"><small>Hồ sơ</small>'+closeBtn+'</div></div><div class="body"><p class="msg err">403 · Bạn không có quyền xem hồ sơ này. Không hiển thị nội dung, tệp hay chi phí.</p></div>';if(!P.open)P.showModal();return;}
+  const sp=showPrice();
+  const cs=S.changes.filter(c=>c.obj===id).sort((a,b)=>dt(b.at)-dt(a.at));
+  const ds=S.decisions.filter(d=>d.obj===id);
+  const sec=['Gốc','Phương án','Quyết định','Sửa đổi','Đặt hàng','Thi công','Bằng chứng','Nghiệm thu'];
+  const r0=o.revs[0]||{rev:'00',date:'',by:'',f:{}},cur=o.revs.find(r=>r.rev===o.cur)||r0;
+  let b='';
+  b+='<h3 id="s0">Gốc</h3><section>Bản gốc '+h(r0.rev)+' · '+h(r0.date)+' · '+h(r0.by)+'<br>'+Object.entries(r0.f).map(([k,v])=>h(k)+': <b>'+h(sp||!/Giá/.test(k)?v:'Ẩn')+'</b>').join(' · ')+'<p><small>Bản hiện hành '+h(cur.rev)+' · '+h(cur.by)+'</small></p></section>';
+  b+='<h3 id="s1">Phương án</h3>'+(ds.length?ds.map(d=>'<section><b>'+h(d.title)+'</b> · '+tag(d.status,statusCls(d.status))+'<div class="opt" style="margin-top:8px">'+d.opts.map(x=>'<div class="'+(x.id===(d.selected||d.current)?'sel':'')+'"><span class="sw" style="background:'+h(x.color[1])+'"></span><span class="sw" style="background:'+h(x.color[0])+'"></span><br><b>'+h(x.id)+'</b> · '+h(x.name)+'<br><small>'+(sp?h(money(x.price))+' · ':'')+'giao '+h(x.deliver||'—')+'</small>'+(x.id===d.current?'<br>'+tag('Hiện hành'):'')+(x.id===d.rec?' '+tag('Khuyến nghị','warn'):'')+'</div>').join('')+'</div><p><button class="btn" data-dec="'+d.id+'" style="padding:8px 12px">Mở màn hình quyết định ↗</button></p></section>').join(''):'<p><small>Không có yêu cầu lựa chọn.</small></p>');
+  b+='<h3 id="s2">Quyết định</h3>'+(ds.length||cs.some(c=>c.decided)?'<section>'+ds.map(d=>'<p>'+h(d.id)+' · '+h(d.status)+(d.decidedBy?' · '+h(d.decidedBy)+' · '+h(d.decidedAt)+' · Lý do: '+h(d.reason):' · hạn '+h(d.due||'—'))+'</p>').join('')+cs.filter(c=>c.decided).map(c=>'<p>'+h(c.id)+' · duyệt '+h(c.decided)+' · '+h(c.before)+' → '+h(c.after)+'</p>').join('')+'<small>Duyệt điện tử nội bộ. Không thay thế văn bản đã ký hợp lệ.</small></section>':'<p><small>Chưa có quyết định.</small></p>');
+  const opts=o.revs.map(r=>'<option value="'+h(r.rev)+'">Bản '+h(r.rev)+' · '+h(r.date)+' · '+h(r.status)+'</option>').join('');
+  const pending=o.revs.some(r=>r.status==='Đang trình'||r.status==='Đã duyệt, chờ phát hành');
+  b+='<h3 id="s3">Sửa đổi</h3>'+cs.map(c=>'<section>'+tag(c.sev+' · '+c.status,c.sev==='Lớn'||statusCls(c.status)?'warn':'')+'　'+h(c.id)+' · '+h(c.at)+' · '+h(c.kind)+'<p>Đề xuất bởi '+h(c.by)+' · '+h(c.reason)+'</p><b>'+h(c.before)+' → '+h(c.after)+'</b><p>'+(sp?h(c.impact):'Tác động chi phí ẩn theo quyền')+'</p>'+(c.note?'<small>'+h(c.note)+'</small>':'')+(c.status==='Đã duyệt · chờ phát hành'&&canIssue(U)?'<p><button class="btn primary" data-issue="'+c.id+'" style="padding:8px 12px">Phát hành '+h(c.id)+'</button> <small>Bản mới chỉ có hiệu lực sau khi phát hành.</small></p><div id="imsg"></div>':'')+'</section>').join('')+
+     (o.revs.length>1?'<section><b>So sánh hai phiên bản</b><div class="row" style="justify-content:flex-start;margin:8px 0"><select id="rvA" aria-label="Phiên bản A">'+opts+'</select><select id="rvB" aria-label="Phiên bản B">'+opts+'</select></div><div id="rvOut"></div></section>':'')+
+     (has('qlda','tk','nt','cdt','admin')?(pending?'<p><small>Hạng mục đang có đề xuất chưa xong. Xử lý đề xuất đó trước khi trình đề xuất mới.</small></p>':'<details class="form"><summary>+ Trình thay đổi mới</summary>'+changeForm(o)+'</details>'):'');
+  b+='<h3 id="s4">Đặt hàng</h3><section>'+h(curMat(o))+' · '+h(o.order)+'<p>Đã nhận '+h(received(o))+' · Cần ngày '+h(o.need||'—')+'</p><small>'+h(o.track)+'</small>'+poOf(S,o.id).map(poBlock).join('')+'</section>';
+  b+='<h3 id="s5">Thi công</h3><section>Thi công thực tế / kế hoạch　'+bar(o.act,o.plan)+'<small>Trọng số '+h(o.w==null?'chưa đặt':o.w+'%')+' · Khối lượng đã làm, giám sát xác nhận, nghiệm thu và đủ hồ sơ được ghi riêng.</small></section>';
+  b+='<h3 id="s6">Bằng chứng</h3><section>'+tag(o.docs,Number(o.docsWarn)?'warn':'')+(o.ev?'<details open style="margin-top:8px"><summary>'+h(o.ev)+'</summary><p>'+h(o.evNote)+'</p></details>':'')+filesBlock(o)+'</section>';
+  b+='<h3 id="s7">Nghiệm thu</h3><section>'+h(o.accept)+defectsOf(S,o.id).map(defectBlock).join('')+(defectsOf(S,o.id).length?'<p><button class="btn primary" data-handover="'+o.id+'" style="padding:8px 12px">Chuyển bước bàn giao</button></p><div id="hmsg"></div>':'')+'</section>';
+  b+='<h3>Dòng thời gian</h3><div class="row" style="justify-content:flex-start"><select id="tlType" aria-label="Lọc loại"><option value="">Mọi loại</option><option>Sửa đổi</option><option>Quyết định</option><option>Đặt hàng</option><option>Nghiệm thu</option><option>Bằng chứng</option></select></div><div class="tl" id="tl"></div>';
+  P.innerHTML='<div class="head"><div class="row"><small>'+h(o.code)+' / '+h(o.area)+' / Phụ trách: '+h(o.owner||'—')+'</small>'+closeBtn+'</div><h1 id="pTitle" style="margin-top:6px">'+h(o.name)+'</h1><div class="chips">'+sec.map((s,i)=>'<a href="#" data-jump="s'+i+'">'+h(s)+'</a>').join('')+'</div></div><div class="body">'+b+'</div>';
+  P.dataset.pobj=id;
+  if(!P.open)P.showModal();
+  if($('rvA')){$('rvA').value=o.revs[0].rev;$('rvB').value=o.revs[o.revs.length-1].rev;cmpRevs();}
+  renderTL();if(keepScroll)P.querySelector('.body').scrollTop=top;
+}
+function changeForm(o){
+  return '<div class="fgrid"><label>Nội dung mới (vật liệu / quy cách)<input id="cfAfter" placeholder="Ví dụ: Đá tự nhiên M03"></label>'+
+   '<label>Mức độ<select id="cfSev"><option>Nhỏ</option><option>Lớn</option></select></label>'+
+   '<label>Loại<select id="cfKind"><option>Vật liệu</option><option>Thiết kế</option><option>Biện pháp</option><option>Khối lượng</option></select></label>'+
+   (showPrice()?'<label>Tác động chi phí (triệu đồng, âm nếu giảm)<input id="cfCost" type="number" step="0.1" value="0"></label>':'')+
+   '<label>Tác động thời gian (ngày)<input id="cfDays" type="number" value="0"></label>'+
+   '<label>Hạn quyết định<input id="cfDue" placeholder="dd/mm"></label></div>'+
+   '<label class="f" for="cfReason">Lý do (bắt buộc)</label><textarea id="cfReason"></textarea>'+
+   '<p><button class="btn primary" data-propose="'+o.id+'" style="padding:8px 12px">Trình chủ đầu tư</button> <small>Tạo phiên bản “Đang trình”, phiếu thay đổi CR và một quyết định chờ duyệt. Bản hiện hành giữ nguyên đến khi phát hành.</small></p><div id="cfMsg"></div>';
+}
+function filesBlock(o){
+  const fs=(S.files||[]).filter(f=>f.obj===o.id);
+  let b='<div style="margin-top:10px"><b>Tệp hồ sơ ('+fs.length+')</b>'+(fs.length?'<div class="scroll"><table><thead><tr><th>Tệp</th><th>Loại</th><th>SHA-256</th><th>Tải bởi</th><th>Trạng thái</th><th></th></tr></thead><tbody>'+fs.map(f=>'<tr><td><a href="'+h(f.url)+'" target="_blank" rel="noopener">'+h(f.name)+' ↗</a><br><small>'+h(tr(Math.round(Number(f.size)/1024)))+' KB</small></td><td>'+h(f.kind)+'</td><td><code title="'+h(f.sha256)+'">'+h(String(f.sha256).slice(0,12))+'…</code></td><td>'+h(f.uploadedBy)+'<br><small>'+h(f.uploadedAt)+'</small></td><td>'+tag(f.verifyStatus,/Đã xác minh/.test(f.verifyStatus)?'':/Bị bác/.test(f.verifyStatus)?'bad':'warn')+'</td><td>'+(has('gs','qlda','cdt','admin')?'<button class="btn" data-verify="'+h(f.id)+'" style="padding:6px 10px">Xác minh</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p><small>Chưa có tệp. Ảnh hiện trường, biên bản, chứng từ tải lên sẽ được lưu ở Google Drive kèm mã SHA-256.</small></p>')+'</div>';
+  b+='<div class="row" style="justify-content:flex-start;margin-top:8px"><select id="upKind" aria-label="Loại tệp"><option>Ảnh hiện trường</option><option>Biên bản</option><option>Bản vẽ</option><option>Chứng từ</option><option>Phiếu giao hàng</option></select><input type="file" id="upFile" aria-label="Chọn tệp" accept="image/*,application/pdf,video/mp4,.doc,.docx,.xls,.xlsx"><button class="btn" data-upload="'+o.id+'" style="padding:8px 12px">Tải lên</button></div><div id="upMsg"></div><small>Tối đa 15 MB. Tệp đã tải không bị ghi đè: bản mới là tệp mới, bản cũ giữ nguyên lịch sử.</small>';
+  return b;
+}
+function cmpRevs(){const o=objOf($('panel').dataset.pobj),A=o.revs.find(r=>r.rev===$('rvA').value),B=o.revs.find(r=>r.rev===$('rvB').value);
+  const keys=[...new Set([...Object.keys(A.f),...Object.keys(B.f)])];
+  const sh=(k,v)=>v==null?'—':(!showPrice()&&/Giá/.test(k)?'Ẩn':v);
+  $('rvOut').innerHTML='<table><thead><tr><th>Trường</th><th>Bản '+h(A.rev)+'</th><th>Bản '+h(B.rev)+'</th></tr></thead><tbody>'+keys.map(k=>{const d=A.f[k]!==B.f[k];return'<tr class="'+(d?'diff':'')+'"><td>'+h(k)+'</td><td>'+h(sh(k,A.f[k]))+'</td><td>'+h(sh(k,B.f[k]))+'</td></tr>';}).join('')+'</tbody></table><small>Dòng tô vàng là trường khác nhau.</small>';}
+function renderTL(){const id=$('panel').dataset.pobj,t=$('tlType').value;
+  const xs=S.audit.filter(a=>a.obj===id&&(!t||a.type===t)).sort((a,b)=>dt(b.at)-dt(a.at));
+  $('tl').innerHTML=xs.map(a=>'<div><b>'+h(a.text)+'</b><br><small>'+h(a.type)+' · '+h(a.actor)+' · ngày sự kiện '+h(a.at)+' · ngày nhập '+h(a.entered)+'</small></div>').join('')||'<small>Không có sự kiện phù hợp.</small>';}
+function poBlock(k){const p=S.po[k],s=poSum(S,k);
+  return '<div style="margin-top:12px;border-top:1px solid #e3eaec;padding-top:10px"><b>'+h(k)+'</b> · đặt '+p.ordered+' '+h(p.unit)+' · đã giao '+s.delivered+' · đạt đầu vào '+s.inputOk+' · chưa giao '+s.notDelivered+' · nghiệm thu thi công '+s.accepted+' '+h(p.unit)+
+   '<table style="margin-top:6px"><thead><tr><th>Lô</th><th>Ngày</th><th>Nhận</th><th>Đạt</th><th>Loại</th></tr></thead><tbody>'+p.receipts.map(r=>'<tr><td>'+h(r.lot)+'</td><td>'+h(r.date)+'</td><td>'+h(r.qty)+'</td><td>'+h(r.pass)+'</td><td>'+h(r.fail)+'</td></tr>').join('')+'</tbody></table>'+
+   (has('qlda','mh','cdt','admin')?'<div class="row" style="justify-content:flex-start;margin-top:6px"><label><small>Nhận</small> <input data-rq="'+h(k)+'" type="number" value="'+(s.notDelivered||0)+'" style="width:80px"></label><label><small>Đạt</small> <input data-rp="'+h(k)+'" type="number" value="'+(s.notDelivered||0)+'" style="width:80px"></label><label><small>Loại</small> <input data-rf="'+h(k)+'" type="number" value="0" style="width:80px"></label><button class="btn" data-receive="'+h(k)+'" style="padding:8px 12px">Ghi nhận giao hàng</button></div><div id="rmsg-'+h(k)+'"></div>':'')+'</div>';}
+function defectBlock(k){const d=S.defects[k];
+  const step=(s,l,ok)=>'<button class="btn" data-df="'+s+'" data-dfid="'+h(k)+'" style="padding:8px 12px" '+(ok?'':'title="Vai trò hiện tại không làm bước này"')+'>'+l+'</button>';
+  return '<div style="margin-top:12px;border-top:1px solid #e3eaec;padding-top:10px"><b>'+h(k)+'</b> · '+tag(d.status,d.status==='Mở'?'bad':'')+' · ảnh sau sửa: '+(d.photo?'đã có':'chưa có')+' · kiểm tra lại: '+(d.recheck?'đạt':'chưa')+' · hồ sơ: '+(d.docs?'đủ':'chưa đủ')+(d.closedBy?'<br><small>Đóng bởi '+h(d.closedBy)+' · '+h(d.closedAt||'')+'</small>':'')+
+   (d.status!=='Đã đóng'?'<div class="row" style="justify-content:flex-start;margin-top:6px">'+step('photo','Ghi nhận ảnh sau sửa',has('nt','qlda','admin'))+step('recheck','Giám sát kiểm tra lại',has('gs'))+step('close','Kiểm hồ sơ &amp; đóng lỗi',has('gs'))+'</div><small>Nhà thầu tải ảnh ở mục Bằng chứng rồi bấm ghi nhận. Chỉ giám sát được đóng lỗi.</small>':'')+'<div id="dmsg-'+h(k)+'"></div></div>';}
+
+/* ---------- màn hình quyết định ---------- */
+function openDec(id,trigger,keep){
+  const d=S.decisions.find(x=>x.id===id),P=$('panel');if(!keep)lastFocus=trigger||document.activeElement;
+  if(U.role==='nt'||!d){P.innerHTML='<div class="head"><div class="row"><small>Quyết định</small>'+closeBtn+'</div></div><div class="body"><p class="msg err">403 · Không có quyền xem hoặc ghi quyết định này.</p></div>';if(!P.open)P.showModal();return;}
+  const o=objOf(d.obj);
+  const keepWhy=keep&&$('why')?$('why').value:'';
+  const ro=!canDecide(U)||d.status!=='Chờ quyết định';
+  const sc=d.opts.map(score);
+  let b='<section><b>'+h(d.summary)+'</b>'+(d.late?'<p>Hậu quả nếu chậm: '+h(d.late)+'</p>':'')+'<small>Trình: '+h(d.by)+' · Người duyệt: '+h(d.approver)+' · Hạn '+h(d.due||'—')+' · Thay đổi liên quan '+h(d.cr)+' · Hồ sơ: '+h(o.docs)+' · Phiên bản hồ sơ '+d.version+'</small></section>';
+  b+='<h3>So sánh phương án</h3><div class="scroll"><table><thead><tr><th>Tiêu chí (tỷ trọng)</th>'+d.opts.map(x=>'<th>'+h(x.id)+(x.id===d.rec?' · khuyến nghị':'')+(x.id===d.current?' · hiện hành':'')+'</th>').join('')+'</tr></thead><tbody>'+
+     '<tr><td>Mẫu</td>'+d.opts.map(x=>'<td><span class="sw" style="background:'+h(x.color[1])+'"></span><span class="sw" style="background:'+h(x.color[0])+'"></span></td>').join('')+'</tr>'+
+     '<tr><td>Tên</td>'+d.opts.map(x=>'<td>'+h(x.name)+'</td>').join('')+'</tr><tr><td>Giá</td>'+d.opts.map(x=>'<td>'+h(money(x.price))+'</td>').join('')+'</tr><tr><td>Giao dự kiến</td>'+d.opts.map(x=>'<td>'+h(x.deliver||'—')+'</td>').join('')+'</tr>'+
+     CRIT.map(([c,w],i)=>'<tr><td>'+h(c)+' ('+w+'%)</td>'+d.opts.map(x=>'<td>'+(x.scores[i]==null?'<span class="tag warn">chưa chấm</span>':x.scores[i])+'</td>').join('')+'</tr>').join('')+
+     '<tr><td><b>Điểm tham khảo</b></td>'+sc.map(s=>'<td><b>'+(s==null?'Chưa đủ điểm':s.toLocaleString('vi-VN',{minimumFractionDigits:2}))+'</b></td>').join('')+'</tr></tbody></table></div><small>Điểm chỉ để tham khảo. Hệ thống không tự chọn theo điểm.</small>';
+  if(d.status!=='Chờ quyết định')b+='<p class="msg ok">Đã ghi: '+h(d.status)+(d.selected?' · '+h(d.selected):'')+' · '+h(d.decidedBy)+' · '+h(d.decidedAt)+'<br>Lý do: '+h(d.reason)+'</p>';
+  else if(ro)b+='<p class="msg info">Chế độ chỉ đọc: vai trò '+h(U.roleName)+' không có thẩm quyền quyết định hồ sơ này.</p>';
+  else b+='<h3>Ghi quyết định</h3><div class="opt">'+d.opts.map(x=>'<label style="border:1px solid #dae3e6;border-radius:10px;padding:10px;display:block;cursor:pointer"><input type="radio" name="pick" value="'+h(x.id)+'" '+(x.id===d.rec?'checked':'')+'> '+h(x.id)+' · '+h(x.name)+'</label>').join('')+'</div>'+
+     '<label class="f" for="why">Lý do (bắt buộc)</label><textarea id="why" placeholder="Ví dụ: Giữ lịch lắp ngày 19/12">'+h(keepWhy)+'</textarea>'+
+     '<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="btn primary" data-out="approve" style="padding:9px 14px">Phê duyệt phương án đã chọn</button><button class="btn danger" data-out="reject" style="padding:9px 14px">Từ chối đề xuất '+h(d.cr)+'</button><button class="btn" data-out="info" style="padding:9px 14px">Yêu cầu bổ sung</button></div><div id="confirm"></div>'+
+     '<small>Duyệt điện tử nội bộ. Không thay thế văn bản đã ký hợp lệ.</small>';
+  P.innerHTML='<div class="head"><div class="row"><small>'+h(d.id)+' · '+h(o.code)+' / '+h(o.area)+'</small>'+closeBtn+'</div><h1 id="pTitle" style="margin-top:6px">'+h(d.title)+'</h1><div class="chips"><a href="#" data-openobj="'+o.id+'">Mở hồ sơ '+h(o.code)+' ↗</a></div></div><div class="body">'+b+'</div>';
+  P.dataset.pdec=id;delete P.dataset.pobj;if(!P.open)P.showModal();if(!keep)P.scrollTop=0;
+}
+function confirmBox(out){
+  const d=S.decisions.find(x=>x.id===$('panel').dataset.pdec),pick=(document.querySelector('input[name=pick]:checked')||{}).value,why=$('why').value;
+  const opt=d.opts.find(x=>x.id===pick),curO=d.opts.find(x=>x.id===d.current)||{price:0};
+  const delta=out==='approve'&&opt?opt.price-curO.price:0;
+  const verb={approve:'Phê duyệt '+pick,reject:'Từ chối '+d.cr+' · giữ '+d.current,info:'Yêu cầu bổ sung hồ sơ'}[out];
+  $('confirm').innerHTML='<section style="border:1px solid #dc9946"><b>Xác nhận trước khi ghi: '+h(verb)+'</b><p>Chênh chi phí so với hiện hành: '+(delta?(delta>0?'+':'')+h(money(delta)):'0 đồng')+' · Tác động lịch: '+(out==='approve'&&pick!==d.current?h(opt.deliver||'—'):'không đổi')+'</p><p>Bản mới chỉ thay bản hiện hành sau khi phát hành. Ngày bàn giao không tự đổi.</p><button class="btn primary" data-commit="'+out+'" style="padding:9px 14px">Xác nhận ghi</button> <button class="btn" data-cancel style="padding:9px 14px">Quay lại</button><div id="cmsg"></div></section>';
+  $('confirm').dataset.pick=pick||'';
+}
+async function commit(out){
+  const d=S.decisions.find(x=>x.id===$('panel').dataset.pdec);
+  const r=await act('resolve',{decId:d.id,outcome:out,optionId:$('confirm').dataset.pick,reason:$('why').value,expectedVersion:d.version},'Đang ghi quyết định…');
+  if(r.code!==200){if($('cmsg'))$('cmsg').innerHTML=msg(r);else toast(msg(r));if(r.code===409)toast(msg({code:409,msg:'Hồ sơ vừa được người khác cập nhật. Màn hình đã tải bản mới nhất, hãy xem lại trước khi ghi.'}));return;}
+  toast(msg({code:200,msg:'Đã ghi quyết định '+d.id+'. Nhật ký đã lưu.'}));
+}
+
+/* ---------- trọng số ---------- */
+function openWeights(){const W=$('wdlg');lastFocus=document.activeElement;wBackup=S.objects.map(o=>[o.id,o.w]);
+  const can=has('qlda','cdt','admin');
+  W.innerHTML='<div style="padding:22px"><div class="row"><h2>Trọng số hạng mục</h2><button class="btn" data-wclose style="padding:7px 12px">Đóng ×</button></div><p><small>Tổng trọng số phải bằng 100% trước khi khóa. Thẻ tiến độ tính lại ngay khi sửa; chỉ ghi vào Sheet khi bấm Khóa.</small></p><table class="wtab"><tbody>'+
+   S.objects.map(o=>'<tr><td>'+h(o.code)+' · '+h(o.name)+'</td><td><input type="number" min="0" step="0.5" data-w="'+o.id+'" value="'+(o.w??'')+'" aria-label="Trọng số '+h(o.code)+'" '+(can?'':'disabled')+'> %</td></tr>').join('')+
+   '</tbody></table>'+(can?'<div class="row" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-wreset style="padding:8px 12px">Chia đều</button><button class="btn primary" data-wlock style="padding:8px 12px">Khóa trọng số</button></div>':'<p class="msg info">Chỉ Ban QLDA hoặc Chủ đầu tư đổi trọng số.</p>')+'<div id="wmsg"></div></div>';
+  W.showModal();}
+function applyWeightInputs(){document.querySelectorAll('[data-w]').forEach(i=>{const o=objOf(i.dataset.w);o.w=i.value===''?null:Number(i.value);});renderHero();
+  const sum=S.objects.reduce((a,o)=>a+(o.w||0),0);$('wmsg').innerHTML='<p class="msg info">Tổng hiện tại '+h(tr(sum))+'%. Thẻ tiến độ đã tính lại (chưa ghi).</p>';}
+
+/* ---------- tiến độ 4 lớp ---------- */
+function parseD(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]):new Date(2026,11,1);}
+function renderGantt(){
+  const G=S.gantt||[];
+  if(!G.length){$('gantt').innerHTML='<p style="padding:16px"><small>Chưa có lịch. Ban QLDA nhập tab TienDo (ngày tính từ ngày bắt đầu dự án ở cột ganttStart của tab DuAn).</small></p>';return;}
+  const start=parseD(S.project.ganttStart);
+  const all=G.flatMap(g=>[g.b,g.c,g.a,g.f].filter(Boolean).flat());const D0=1,DN=Math.max(37,...all)+1;
+  const dx=d=>((d-D0)/(DN-D0)*100).toFixed(2)+'%',dw=(a,b)=>((b-a+1)/(DN-D0)*100).toFixed(2)+'%';
+  const dlab=d=>{const x=new Date(start);x.setDate(x.getDate()+d-1);return String(x.getDate()).padStart(2,'0')+'/'+String(x.getMonth()+1).padStart(2,'0');};
+  const ticks=[];for(let t=1;t<DN;t+=Math.max(5,Math.round((DN-D0)/8)))ticks.push(t);
+  const today=Math.round((parseD(S.asOf)-start)/864e5)+1;
+  $('gantt').innerHTML='<div class="gh"><span>Hạng mục</span><div class="days">'+ticks.map(t=>'<span style="left:'+dx(t)+'">'+dlab(t)+'</span>').join('')+'</div></div>'+
+   G.map(g=>'<div class="gr'+(g.crit?' crit':'')+'"><div><b>'+h(g.name)+'</b><br><small>'+h(g.id)+(g.crit?' · găng':'')+'</small></div><div class="lane">'+
+    (g.b?'<i class="b" style="left:'+dx(g.b[0])+';width:'+dw(g.b[0],g.b[1])+'" title="Gốc '+dlab(g.b[0])+'–'+dlab(g.b[1])+'"></i>':'')+
+    (g.c?'<i class="c" style="left:'+dx(g.c[0])+';width:'+dw(g.c[0],g.c[1])+'" title="Đã duyệt '+dlab(g.c[0])+'–'+dlab(g.c[1])+'"></i>':'')+
+    (g.a?'<i class="a" style="left:'+dx(g.a[0])+';width:'+dw(g.a[0],g.a[1])+'" title="Thực tế"></i>':'')+
+    (g.f?'<i class="f" style="left:'+dx(g.f[0])+';width:'+dw(g.f[0],g.f[1])+'" title="Dự báo đến '+dlab(g.f[1])+'"></i>':'')+'</div></div>').join('')+
+   (S.baseline?'<div class="gr"><div><b>Mốc bàn giao</b><br><small>Gốc '+h(S.baseline.slice(0,5))+(S.forecast.date?' · dự báo '+h(S.forecast.date):'')+'</small></div><div class="lane"><span class="ms" style="left:'+dx(Math.round((parseD(S.baseline)-start)/864e5)+1)+'">◆ '+h(S.baseline.slice(0,5))+'</span>'+(S.forecast.date?'<span class="ms" style="left:'+dx(Math.round((parseD(S.forecast.date)-start)/864e5)+1)+';top:22px">◇ '+h(S.forecast.date.slice(0,5))+'</span>':'')+'</div></div>':'')+
+   (today>=D0&&today<=DN?'<div class="today" style="left:calc(236px + (100% - 252px) * '+((today-D0)/(DN-D0))+')"></div>':'');}
+/* ---------- chi phí (Sheet lưu đồng; hiển thị triệu đồng) ---------- */
+function renderCost(){
+  const C=(S.cost||[]).map(r=>({...r,base:+r.base||0,adj:+r.adj||0,pending:+r.pending||0,committed:+r.committed||0,accepted:+r.accepted||0,paid:+r.paid||0}));
+  const M=v=>tr(Math.round(v/1e5)/10),sum=k=>C.reduce((a,r)=>a+r[k],0);
+  const base=sum('base'),adj=sum('adj'),pend=sum('pending'),com=sum('committed'),acc=sum('accepted'),paid=sum('paid'),cur=base+adj;
+  $('costK').innerHTML=[['Ngân sách gốc',base],['Ngân sách hiện tại',cur],['Đề xuất chờ duyệt',pend],['Đã cam kết (PO/HĐ)',com],['Đã trả',paid]].map(([l,v],i)=>'<button class="'+(i===2&&v?'w':'')+'"><small>'+h(l)+'</small><b>'+M(v)+'</b><small>triệu đồng</small></button>').join('');
+  $('costTbl').innerHTML='<thead><tr><th>Hạng mục</th><th>Gốc</th><th>Điều chỉnh đã duyệt</th><th>Hiện tại</th><th>Đề xuất chờ</th><th>Cam kết</th><th>Đã nghiệm thu</th><th>Đã trả</th><th>Còn phải trả theo cam kết</th></tr></thead><tbody>'+
+   (C.length?C.map(r=>'<tr><td><b>'+h(r.name)+'</b><br><small>'+h(r.code)+'</small></td><td>'+M(r.base)+'</td><td>'+(r.adj?'+'+M(r.adj):'0')+'</td><td><b>'+M(r.base+r.adj)+'</b></td><td>'+(r.pending?'<span class="tag warn">+'+M(r.pending)+'</span>':'0')+'</td><td>'+M(r.committed)+'</td><td>'+M(r.accepted)+'</td><td>'+M(r.paid)+'</td><td>'+M(Math.max(0,r.committed-r.paid))+'</td></tr>').join('')+
+   '<tr><td><b>Tổng</b></td><td>'+M(base)+'</td><td>+'+M(adj)+'</td><td><b>'+M(cur)+'</b></td><td>+'+M(pend)+'</td><td>'+M(com)+'</td><td>'+M(acc)+'</td><td>'+M(paid)+'</td><td>'+M(com-paid)+'</td></tr>':'<tr><td colspan="9">Chưa có số liệu chi phí. QS nhập tab ChiPhi (đơn vị đồng).</td></tr>')+'</tbody>';}
+/* ---------- ma trận & cảnh báo ---------- */
+function mxAxes(){const fl=S.project.isDemo?FLOORS:[...new Set(S.objects.map(o=>o.floor).filter(String))].sort();
+  const td=[...new Set([...(S.project.isDemo?TRADES:[]),...S.objects.map(o=>o.trade).filter(String)])];return[fl,td];}
+function renderMatrix(){const[FL,TD]=mxAxes();
+  $('mx').innerHTML=FL.length?'<thead><tr><th>Tầng \\ Bộ môn</th>'+TD.map(t=>'<th>'+h(t)+'</th>').join('')+'</tr></thead><tbody>'+FL.map(f=>'<tr><th>'+h(f)+'</th>'+TD.map(t=>{const[c,l]=cellStatus(S,f,t);return'<td class="'+c+'" tabindex="0" data-cell="'+h(f+'|'+t)+'">'+h(l)+'</td>';}).join('')+'</tr>').join('')+'</tbody>':'<tbody><tr><td>Chưa có hạng mục gắn tầng và bộ môn.</td></tr></tbody>';
+  $('legend').innerHTML=[['c-red','Trễ / lỗi'],['c-orange','Chờ'],['c-yellow','Đang làm'],['c-green','Hoàn tất đủ hồ sơ'],['c-grey','Chưa đến hạn'],['c-unrev','Chưa rà soát'],['c-na','Không áp dụng đã xác nhận']].map(([c,l])=>'<span><i class="'+c+'"></i>'+h(l)+'</span>').join('');}
+function cellDetail(k){const[f,t]=k.split('|'),xs=S.objects.filter(o=>o.floor===f&&o.trade===t&&canSee(U,o)),[,l]=cellStatus(S,f,t);
+  $('mxDetail').innerHTML='<h2>'+h(f)+' × '+h(t)+'</h2><p style="margin:6px 0">'+tag(l)+'</p>'+(xs.length?xs.map(o=>'<p><button class="btn" data-obj="'+o.id+'" style="padding:8px 12px">'+h(o.code)+' · '+h(o.name)+' ↗</button> '+h(fmtPct(o.act))+' / '+h(fmtPct(o.plan))+'</p>').join(''):'<small>'+(l==='Chưa rà soát'?'Ô này chưa được rà soát phạm vi. Cần Ban QLDA xác nhận có việc hay không áp dụng.':'Không có công việc trong ô này.')+'</small>');}
+function renderAlerts(){const A=alerts(S);$('alertCount').textContent=A.length+' cảnh báo mở';
+  $('alertTbl').innerHTML='<thead><tr><th>Quy tắc</th><th>Đối tượng</th><th>Mức</th><th>Nội dung</th><th>Chủ xử lý</th></tr></thead><tbody>'+(A.map(a=>'<tr><td>'+h(a.rule)+'</td><td>'+h(a.target)+'</td><td>'+tag(a.sev,a.sev==='Cao'?'bad':a.sev==='Trung bình'?'warn':'grey')+'</td><td>'+h(a.text)+'</td><td>'+h(a.owner)+'</td></tr>').join('')||'<tr><td colspan="5">Không có cảnh báo mở.</td></tr>')+'</tbody>';}
+
+/* ---------- kiểm thử nghiệm thu ---------- */
+const SERVER_T={T08:'Tải một tệp ở mục Bằng chứng, giám sát bấm “Xác minh”: hệ thống băm lại tệp trên Drive và báo lệch nếu tệp bị thay (409).',T13:'Mọi thao tác ghi thẳng vào Google Sheet. Tải lại trang hoặc mở bằng tài khoản khác: dữ liệu vẫn còn, quyền theo tab ThanhVien.',T14:'Giao diện co giãn đến 390 px, Esc đóng ngăn hồ sơ, Tab/Enter mở dòng. Kiểm bằng trình duyệt tự động trước mỗi lần phát hành.'};
+function runTests(){
+  const R=runAcceptanceTests();['T08','T13','T14'].forEach(id=>R.push({id,name:{T08:'Thay file bản vẽ đã duyệt',T13:'Lưu bền, khởi động lại, đổi tài khoản',T14:'Desktop 1522×987, mobile 390px, bàn phím'}[id],pass:null,detail:SERVER_T[id]}));
+  R.sort((a,b)=>a.id.localeCompare(b.id));
+  const n=R.filter(r=>r.pass===true).length;
+  $('testSum').textContent=n+' / '+R.filter(r=>r.pass!==null).length+' phép thử logic đạt · 3 phép thử kiểm trên hệ thống thật';
+  $('testTbl').innerHTML='<thead><tr><th>ID</th><th>Thao tác</th><th>Kết quả</th><th>Chi tiết</th></tr></thead><tbody>'+R.map(r=>'<tr><td>'+h(r.id)+'</td><td>'+h(r.name)+'</td><td>'+(r.pass===null?'<span class="tag grey">Kiểm trên hệ thống</span>':r.pass?'<span class="pass">Đạt</span>':'<span class="fail">Chưa đạt</span>')+'</td><td style="white-space:normal;min-width:320px">'+h(r.detail)+'</td></tr>').join('')+'</tbody>';}
+
+/* ---------- thêm hạng mục ---------- */
+function openAddObj(){const W=$('fdlg');lastFocus=document.activeElement;
+  const fl=FLOORS.concat(['06','07']),td=TRADES;
+  W.innerHTML='<div style="padding:22px"><div class="row"><h2>Thêm hạng mục</h2><button class="btn" data-fclose style="padding:7px 12px">Đóng ×</button></div><div class="fgrid" style="margin-top:12px">'+
+   '<label>Mã (bắt buộc)<input id="aoCode" placeholder="VD: WT06"></label><label>Tên (bắt buộc)<input id="aoName" placeholder="VD: Trần thạch cao phòng họp"></label>'+
+   '<label>Khu vực<input id="aoArea" placeholder="VD: Tầng 06"></label><label>Tầng<input id="aoFloor" list="flList" placeholder="VD: 06"><datalist id="flList">'+fl.map(f=>'<option value="'+h(f)+'">').join('')+'</datalist></label>'+
+   '<label>Bộ môn<input id="aoTrade" list="tdList"><datalist id="tdList">'+td.map(f=>'<option value="'+h(f)+'">').join('')+'</datalist></label><label>Phụ trách<input id="aoOwner" placeholder="VD: 2NT · đội hoàn thiện"></label>'+
+   '<label>Vật liệu / quy cách<input id="aoMat"></label><label>Cần tại công trường<input id="aoNeed" placeholder="dd/mm"></label>'+
+   '<label>Kế hoạch %<input id="aoPlan" type="number" value="0"></label><label>Thực tế %<input id="aoAct" type="number" value="0"></label><label>Trọng số %<input id="aoW" type="number" placeholder="để trống nếu chưa chốt"></label></div>'+
+   '<p style="margin-top:12px"><button class="btn primary" data-addobj style="padding:9px 14px">Lưu hạng mục</button> <small>Thêm hạng mục làm trọng số mở khóa; cần khóa lại để tổng = 100%.</small></p><div id="aoMsg"></div></div>';
+  W.showModal();}
+
+/* ---------- sự kiện ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab],[data-view],[data-obj],[data-dec],[data-close],[data-jump],[data-openobj],[data-out],[data-commit],[data-cancel],[data-issue],[data-receive],[data-df],[data-handover],[data-cell],[data-wclose],[data-wreset],[data-wlock],[data-propose],[data-upload],[data-verify],[data-fclose],[data-addobj],#editW,#clear,#runTests,#addObj,#seedBtn,#auditBtn');
+  if(!t)return;const ds=t.dataset;
+  if(ds.tab!=null){mode=+ds.tab;render();return;}
+  if(ds.view){view=ds.view;render();if(view==='tests')runTests();return;}
+  if(ds.close!=null){$('panel').close();return;}
+  if(ds.jump){e.preventDefault();$(ds.jump).scrollIntoView({block:'start'});return;}
+  if(ds.openobj){e.preventDefault();openObj(ds.openobj,lastFocus);return;}
+  if(ds.out){confirmBox(ds.out);return;}
+  if(ds.cancel!=null){$('confirm').innerHTML='';return;}
+  if(ds.commit){commit(ds.commit);return;}
+  if(ds.issue){const r=await act('issue',{crId:ds.issue},'Đang phát hành…');toast(msg(r,'Đã phát hành '+ds.issue+'. Bản mới có hiệu lực.'));return;}
+  if(ds.receive){const k=ds.receive,v=a=>document.querySelector('[data-'+a+'="'+k+'"]').value;const r=await act('receive',{poId:k,qty:v('rq'),pass:v('rp'),fail:v('rf')},'Đang ghi nhận giao hàng…');
+    if($('rmsg-'+k))$('rmsg-'+k).innerHTML=msg(r,'Đã ghi nhận lô giao hàng.');else toast(msg(r));return;}
+  if(ds.df){const r=await act('defect',{id:ds.dfid,step:ds.df},'Đang ghi…');const el=$('dmsg-'+ds.dfid);if(el)el.innerHTML=msg(r);else toast(msg(r));return;}
+  if(ds.handover){const r=handover(S,ds.handover);$('hmsg').innerHTML=r.code===200?'<p class="msg ok">Đủ điều kiện chuyển sang bước bàn giao.</p>':'<p class="msg err">'+h(r.msg)+'</p>';return;}
+  if(ds.propose){const g=id=>$(id)?$(id).value:'';
+    const r=await act('proposeChange',{obj:ds.propose,after:g('cfAfter'),reason:g('cfReason'),sev:g('cfSev'),kind:g('cfKind'),cost:Math.round((Number(g('cfCost'))||0)*1e6),days:g('cfDays'),due:g('cfDue'),curPrice:0},'Đang trình thay đổi…');
+    if(r.code===200)toast(msg({code:200,msg:'Đã trình '+r.id+'. Chủ đầu tư thấy ngay trong “Cần lãnh đạo quyết định”.'}));else if($('cfMsg'))$('cfMsg').innerHTML=msg(r);return;}
+  if(ds.upload){const f=$('upFile').files[0];if(!f){$('upMsg').innerHTML=msg({code:422,msg:'Chọn tệp trước.'});return;}
+    if(f.size>15*1024*1024){$('upMsg').innerHTML=msg({code:422,msg:'Tệp vượt 15 MB.'});return;}
+    const b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(f);});
+    const r=await act('upload',{obj:ds.upload,name:f.name,mime:f.type||'application/octet-stream',kind:$('upKind').value,b64},'Đang tải tệp lên Drive…');
+    if($('upMsg'))$('upMsg').innerHTML=msg(r);else toast(msg(r));return;}
+  if(ds.verify){const r=await act('verify',{id:ds.verify},'Đang băm lại tệp…');toast(msg(r));return;}
+  if(ds.cell){cellDetail(ds.cell);return;}
+  if(ds.dec){openDec(ds.dec,t);return;}
+  if(ds.obj){openObj(ds.obj,t);return;}
+  if(t.id==='editW'){openWeights();return;}
+  if(ds.wclose!=null){$('wdlg').close();return;}
+  if(ds.wreset!=null){const n=S.objects.length,inp=[...document.querySelectorAll('[data-w]')];inp.forEach((i,j)=>i.value=Math.round((100/n)*100)/100+(j===0?Math.round((100-Math.round(100/n*100)/100*n)*100)/100:0));applyWeightInputs();return;}
+  if(ds.wlock!=null){applyWeightInputs();const l=lockWeights(S);if(!l.ok){$('wmsg').innerHTML=msg({code:422,msg:l.msg});return;}
+    const weights=S.objects.map(o=>({id:o.id,w:o.w}));wBackup=null;const r=await act('saveWeights',{weights},'Đang khóa trọng số…');
+    if(r.code===200){$('wdlg').close();toast(msg({code:200,msg:'Đã khóa trọng số và ghi nhật ký.'}));}else $('wmsg').innerHTML=msg(r);return;}
+  if(t.id==='addObj'){openAddObj();return;}
+  if(ds.fclose!=null){$('fdlg').close();return;}
+  if(ds.addobj!=null){const g=id=>$(id).value.trim();const mat=g('aoMat');
+    const r=await act('addObject',{code:g('aoCode'),name:g('aoName'),area:g('aoArea'),floor:g('aoFloor'),trade:g('aoTrade'),owner:g('aoOwner'),need:g('aoNeed'),plan:g('aoPlan'),act:g('aoAct'),w:g('aoW'),material:mat},'Đang lưu hạng mục…');
+    if(r.code===200){$('fdlg').close();toast(msg({code:200,msg:'Đã thêm hạng mục.'}));}else $('aoMsg').innerHTML=msg(r);return;}
+  if(t.id==='clear'){$('area').value='';$('q').value='';render();return;}
+  if(t.id==='runTests'){runTests();return;}
+  if(t.id==='auditBtn'){const r=await act('verifyAudit',{},'Đang kiểm chuỗi nhật ký…');$('auditOut').innerHTML=r.code===200?(r.ok?'<p class="msg ok">Chuỗi nhật ký nguyên vẹn · '+h(r.total)+' dòng.</p>':'<p class="msg err">'+h(r.msg)+'</p>'):msg(r);return;}
+  if(t.id==='seedBtn'){const r=await act('seedDemo',{},'Đang nạp dữ liệu minh họa…');toast(msg(r));return;}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q')render();if(e.target.dataset&&e.target.dataset.w!=null)applyWeightInputs();});
+document.addEventListener('change',e=>{const id=e.target.id;
+  if(id==='area')render();if(id==='scope'){scope=e.target.value;renderHero();}
+  if(id==='rvA'||id==='rvB')cmpRevs();if(id==='tlType')renderTL();
+  if(id==='proj'){if($('panel').open)$('panel').close();scope='';$('area').value='';load(e.target.value);}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.click,td[data-cell]'))e.target.click();});
+$('panel').addEventListener('close',()=>{delete $('panel').dataset.pdec;delete $('panel').dataset.pobj;if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
+$('wdlg').addEventListener('close',()=>{if(wBackup){wBackup.forEach(([id,w])=>{const o=objOf(id);if(o)o.w=w;});wBackup=null;renderHero();}if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
+$('fdlg').addEventListener('close',()=>{if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
+load();
+</script>

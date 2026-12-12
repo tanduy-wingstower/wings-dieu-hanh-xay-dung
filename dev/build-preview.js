@@ -1,0 +1,60 @@
+// Dựng bản xem thử chạy hoàn toàn trong trình duyệt: Index.html + Logic.gs + Client.html,
+// thay google.script.run bằng máy chủ giả trong bộ nhớ (cùng quy tắc quyền như Code.gs).
+// Dùng: node dev/build-preview.js > dist/preview.html
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const src=p=>fs.readFileSync(path.join(__dirname,'..','src',p),'utf8');
+const ctx={};vm.createContext(ctx);vm.runInContext(src('Logic.gs'),ctx);
+const logic=ctx.logicSource();
+const mock=`
+(function(){
+const USERS={cdt:{email:'cdt@vi-du.vn',name:'Lãnh đạo CĐT',role:'cdt',scope:'',isAdmin:true},qlda:{email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',scope:'',isAdmin:false},
+ gs:{email:'gs@vi-du.vn',name:'Giám sát',role:'gs',scope:'',isAdmin:false},nt:{email:'2nt-me@vi-du.vn',name:'2NT · đội cơ điện',role:'nt',scope:'Cơ điện',isAdmin:false},mh:{email:'mh@vi-du.vn',name:'Mua hàng',role:'mh',scope:'',isAdmin:false}};
+const KEY='wings-preview-v1';
+function seed(){const S=SEED();S.boqUnlinked=[{code:'BOQ-0412',name:'Len chân tường gỗ'}];S.files=[];S.project.ganttStart='01/12/2026';
+  S.cost=S.cost.map(c=>({code:c.code,name:c.name,base:c.base*1e6,adj:c.adj*1e6,pending:c.pending*1e6,committed:c.committed*1e6,accepted:c.accepted*1e6,paid:c.paid*1e6}));
+  const E={project:{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:false,phaseCurrent:8,ganttStart:''},
+   asOf:'12/12/2026 16:00',lastUpdate:'',baseline:'',forecast:{date:'',lateDays:null,source:'Chưa có dự báo'},weightsLocked:false,objects:[],changes:[],decisions:[],po:{},defects:{},costEvents:[],cost:[],gantt:[],boqUnlinked:[],audit:[],files:[]};
+  return{DEMO:S,WT0607:E};}
+let DB;try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!DB)DB=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const role=()=>{const m=location.hash.match(/role=(\\w+)/);return m&&USERS[m[1]]?m[1]:(localStorage.getItem(KEY+'-role')||'cdt');};
+function user(){const u=clone(USERS[role()]);u.roleName=ROLES[u.role];return u;}
+function viewFor(S,u){const V=clone(S);V.objects=V.objects.filter(o=>canSee(u,o));const ids={};V.objects.forEach(o=>ids[o.id]=1);
+  V.changes=V.changes.filter(c=>ids[c.obj]);V.decisions=u.role==='nt'?[]:V.decisions.filter(d=>ids[d.obj]);
+  Object.keys(V.po).forEach(k=>{if(!ids[V.po[k].obj])delete V.po[k];});Object.keys(V.defects).forEach(k=>{if(!ids[V.defects[k].obj])delete V.defects[k];});
+  V.audit=V.audit.filter(a=>ids[a.obj]);V.files=V.files.filter(f=>ids[f.obj]);
+  if(!canSeePrice(u)){V.changes.forEach(c=>{c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];}return V;}
+const SERVER={
+ bootstrap(pid){const u=user();pid=pid||'DEMO';return{code:200,user:u,projects:[{id:'WT0607',name:'Fit-out tầng 06–07',isDemo:false},{id:'DEMO',name:'Gói hoàn thiện (dữ liệu minh họa)',isDemo:true}],pid,state:viewFor(DB[pid],u)};},
+ api(action,pid,a){const u=user(),S=DB[pid],actor=u.name+' ('+ROLES[u.role]+')';let r;
+  const objOk=id=>{const o=S.objects.find(x=>x.id===id);return o&&canSee(u,o);};
+  switch(action){
+   case 'resolve':r=resolve(S,a.decId,{outcome:a.outcome,optionId:a.optionId,reason:a.reason,expectedVersion:a.expectedVersion,actor,role:u.role});break;
+   case 'issue':r=canIssue(u)?issue(S,a.crId,actor):{code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA được phát hành.'};break;
+   case 'receive':r=['qlda','mh','cdt'].includes(u.role)||u.isAdmin?receive(S,a.poId,a,actor):{code:403,msg:'Chỉ Mua hàng hoặc Ban QLDA ghi nhận giao hàng.'};break;
+   case 'defect':{const d=S.defects[a.id];r=!d||!objOk(d.obj)?{code:404,msg:'Không tìm thấy phiếu lỗi.'}:defectStep(S,a.id,a.step,u.role,actor);break;}
+   case 'saveWeights':if(!['qlda','cdt'].includes(u.role)){r={code:403,msg:'Chỉ Ban QLDA hoặc Chủ đầu tư đổi trọng số.'};break;}
+     a.weights.forEach(x=>{const o=S.objects.find(y=>y.id===x.id);if(o)o.w=x.w===''||x.w==null?null:Number(x.w);});r=lockWeights(S);r.code=r.ok?200:422;if(r.ok)audit(S,'',actor,'Sửa đổi','Khóa trọng số');break;
+   case 'addObject':r=['qlda','cdt'].includes(u.role)?addObject(S,a,actor):{code:403,msg:'Chỉ Ban QLDA thêm hạng mục.'};break;
+   case 'proposeChange':r=['qlda','tk','nt','cdt'].includes(u.role)&&objOk(a.obj)?proposeChange(S,a,actor):{code:403,msg:'Không có quyền trình thay đổi cho hạng mục này.'};break;
+   case 'upload':{if(!objOk(a.obj)){r={code:404,msg:'Không tìm thấy hạng mục.'};break;}
+     S.files.push({id:'F'+Date.now(),obj:a.obj,kind:a.kind,name:a.name,url:'#',sha256:'(bản xem thử · máy chủ thật tính SHA-256)',size:Math.round(a.b64.length*0.75),mime:a.mime,uploadedBy:u.email,uploadedAt:S.asOf,verifyStatus:'Chờ kiểm'});
+     audit(S,a.obj,actor,'Bằng chứng','Tải tệp '+a.name+' · chờ kiểm');r={code:200,msg:'Đã tải tệp (bản xem thử không lưu tệp thật). Trạng thái: chờ kiểm.'};break;}
+   case 'verify':{if(!['gs','qlda','cdt'].includes(u.role)){r={code:403,msg:'Chỉ Giám sát hoặc Ban QLDA xác minh hồ sơ.'};break;}const f=S.files.find(x=>x.id===a.id);if(!f){r={code:404,msg:'Không tìm thấy tệp.'};break;}f.verifyStatus='Đã xác minh';f.verifiedBy=u.email;audit(S,f.obj,actor,'Bằng chứng','Đã xác minh tệp '+f.name);r={code:200,msg:'Đã xác minh.'};break;}
+   case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;
+   case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}DB.DEMO=seed().DEMO;r={code:200,msg:'Đã nạp lại dữ liệu minh họa.'};break;
+   default:r={code:400,msg:'Thao tác không hợp lệ.'};}
+  S.audit.forEach(x=>delete x._new);save();const out=SERVER.bootstrap(pid);out.result=r;return out;}};
+function runner(ok,fail){const o={};['bootstrap','api'].forEach(fn=>o[fn]=(...args)=>setTimeout(()=>{try{ok&&ok(JSON.parse(JSON.stringify(SERVER[fn](...args))));}catch(e){console.error(e);fail&&fail(e);}},120));
+  o.withSuccessHandler=f=>runner(f,fail);o.withFailureHandler=f=>runner(ok,f);return o;}
+window.google={script:{get run(){return runner();}}};
+window.__preview={reset(){localStorage.removeItem(KEY);location.reload();},setRole(r){localStorage.setItem(KEY+'-role',r);location.hash='';location.reload();},role};
+})();`;
+let html=src('Index.html').replace('<?!= logic ?>',()=>logic).replace("<?!= include('Client'); ?>",()=>'<script>'+mock+'</script>\n'+src('Client.html'));
+const bar=`<div style="background:#fff0df;color:#7a3a14;font-size:13px;padding:8px 4%;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+<b>Bản xem thử giao diện</b><span>Dữ liệu lưu trong trình duyệt này. Bản thật lưu vào Google Sheet và đăng nhập bằng email được chia sẻ.</span>
+<label>Xem với vai trò <select onchange="__preview.setRole(this.value)" id="pvRole"><option value="cdt">Chủ đầu tư (quản trị)</option><option value="qlda">Ban QLDA</option><option value="gs">Giám sát</option><option value="mh">Mua hàng</option><option value="nt">Nhà thầu 2NT · Cơ điện</option></select></label>
+<button onclick="__preview.reset()" style="padding:4px 10px">Xóa dữ liệu thử</button></div>
+<script>document.addEventListener('DOMContentLoaded',()=>{document.getElementById('pvRole').value=__preview.role();});</script>`;
+html=html.replace('<header class="brandbar">',bar+'\n<header class="brandbar">');
+process.stdout.write(html);

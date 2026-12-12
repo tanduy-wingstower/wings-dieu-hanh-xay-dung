@@ -1,0 +1,245 @@
+/* Wings Tower · Điều hành xây dựng — nghiệp vụ thuần.
+ * Dùng chung cho máy chủ (Apps Script) và trình duyệt (được chèn vào trang qua Function.toString).
+ * Không dùng API của Google ở file này. */
+
+function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().trim();}
+function tr(n){return Number(n).toLocaleString('vi-VN');}
+function money(v){return v==null?'—':(v/1e6).toLocaleString('vi-VN')+' triệu';}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function stamp(S){return S.asOf.slice(0,5)+' '+S.asOf.slice(-5);}
+function dt(s){s=String(s||'');var p=s.slice(0,5).split('/').map(Number),q=(s.slice(6)||'00:00').split(':').map(Number);return((p[1]*31+p[0])*24+q[0])*60+q[1];}
+
+var CRIT=[['Thẩm mỹ',25],['Chất lượng',25],['Chi phí',20],['Tiến độ',15],['Bảo hành',10],['Uy tín',5]];
+var PHASES=['Chuẩn bị đầu tư','Pháp lý','Thiết kế','Dự toán & đấu thầu','Chuẩn bị thi công','Phần ngầm','Phần thân','Cơ điện & hoàn thiện','Thử nghiệm & nghiệm thu','Bàn giao & bảo hành'];
+var FLOORS=['G','T2','T3','T4','T5'],TRADES=['Nội thất','Thiết kế','Hoàn thiện','Cơ điện'];
+var NA={'G|Cơ điện':1,'T2|Hoàn thiện':1,'T5|Nội thất':1};
+var UNREVIEWED={'T4':1,'T3|Hoàn thiện':1};
+var ROLES={cdt:'Chủ đầu tư / lãnh đạo',qlda:'Ban QLDA',tk:'Thiết kế',nt:'Nhà thầu',gs:'Giám sát / QA',mh:'Mua hàng',qs:'QS / Kế toán',hq:'Đơn vị vận hành (HQ)',admin:'Quản trị'};
+
+function SEED(){return{
+ project:{id:'DEMO',code:'DEMO',name:'Gói hoàn thiện (dữ liệu minh họa)',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:true,phaseCurrent:8},
+ asOf:'12/12/2026 16:00',lastUpdate:'12/12 09:10',baseline:'31/12/2026',forecast:{date:'04/01/2027',lateDays:4,source:'Nhập mẫu · Ban QLDA · chưa có lịch CPM thật'},
+ weightsLocked:true,
+ objects:[
+  {id:'o1',code:'WT01',name:'Quầy lễ tân',area:'Sảnh G',floor:'G',trade:'Nội thất',act:40,plan:60,w:20,order:'Chưa đặt',orderWarn:1,received:'0/12 m²',need:'18/12',accept:'Chưa đến bước',docs:'Thiếu mẫu ký duyệt',docsWarn:1,ev:'Báo giá BG01 · 11/12',evNote:'12 m² × 7 triệu hoặc 10,5 triệu/m². Mua hàng đã nhận báo giá, chưa có xác nhận giữ hàng.',track:'Đề xuất A01 để kịp lắp ngày 19/12. Chốt trước 17:00 ngày 12/12.',owner:'Nhóm Nội thất',
+   revs:[{rev:'00',date:'01/12',by:'Thiết kế',status:'Thay thế',f:{'Vật liệu mặt':'Đá nhân tạo A01','Nẹp':'Nẹp bạc','Giá trị':'84 triệu','Giao dự kiến':'18/12'}},
+         {rev:'01',date:'08/12',by:'Chủ đầu tư duyệt CR00',status:'Hiệu lực',f:{'Vật liệu mặt':'Đá nhân tạo A01','Nẹp':'Nẹp đen','Giá trị':'84 triệu','Giao dự kiến':'18/12'}},
+         {rev:'02',date:'12/12',by:'Đề xuất CR01',status:'Đang trình',f:{'Vật liệu mặt':'Đá tự nhiên M02','Nẹp':'Nẹp đen','Giá trị':'126 triệu','Giao dự kiến':'21/12'}}],cur:'01'},
+  {id:'o2',code:'WT02',name:'Vách phòng họp',area:'Tầng 2',floor:'T2',trade:'Thiết kế',act:30,plan:40,w:20,order:'Chờ chốt màu',orderWarn:1,received:'0/20 tấm',need:'22/12',accept:'Chưa đến bước',docs:'Chờ xác nhận mẫu',docsWarn:1,ev:'Phiếu mẫu MA02 · 11/12',evNote:'Xưởng trình hai mã S01 và N02. Chưa có mẫu đối chứng được ký.',track:'Đề xuất N02. Chốt trước 14/12 để giữ lịch giao 22/12.',owner:'Nhóm Thiết kế',
+   revs:[{rev:'00',date:'01/12',by:'Thiết kế',status:'Hiệu lực',f:{'Vật liệu':'Laminate sồi S01','Số lượng':'20 tấm','Giá trị':'60 triệu','Giao dự kiến':'22/12'}},
+         {rev:'01',date:'11/12',by:'Đề xuất CR02',status:'Đang trình',f:{'Vật liệu':'Laminate óc chó N02','Số lượng':'20 tấm','Giá trị':'60 triệu','Giao dự kiến':'22/12'}}],cur:'00'},
+  {id:'o3',code:'WT03',name:'Gạch nền',area:'Sảnh G',floor:'G',trade:'Hoàn thiện',act:80,plan:90,w:20,order:'PO03 · Giao thiếu',orderWarn:1,received:'80/100 m²',need:'11/12',accept:'Đạt 60 m²',docs:'Thiếu phiếu đợt 2',docsWarn:1,ev:'Phiếu giao GH03 · 11/12',evNote:'Kho ghi nhận 80 m² lô A. Giám sát xác nhận 60 m² theo NT03, còn 20 m² đã lát chờ kiểm tra.',track:'Đặt 10/12. Còn 20 m², nhà cung cấp hẹn bù 15/12.',owner:'Nhóm Mua hàng',
+   revs:[{rev:'00',date:'01/12',by:'Thiết kế',status:'Thay thế',f:{'Quy cách':'Gạch 800 × 800','Giá trị':'—','Thời gian':'—'}},
+         {rev:'01',date:'10/12',by:'Chủ đầu tư duyệt CR03',status:'Hiệu lực',f:{'Quy cách':'Gạch 600 × 1200','Giá trị':'+18 triệu','Thời gian':'+2 ngày'}}],cur:'01'},
+  {id:'o4',code:'WT04',name:'Đèn hành lang',area:'Tầng 3',floor:'T3',trade:'Cơ điện',act:100,plan:100,w:20,order:'PO04 · Đã nhận',orderWarn:0,received:'24/24 bộ',need:'08/12',accept:'Chờ kiểm tra lại',docs:'Thiếu ảnh sửa lỗi',docsWarn:1,ev:'Phiếu lỗi PL04 · 12/12',evNote:'Giám sát ghi nhận đèn số 8 lệch trục. Nhà thầu báo đã chỉnh, chưa có ảnh sau sửa và biên bản đóng lỗi.',track:'Đặt 02/12, nhận 08/12. Đội điện bổ sung ảnh và mời kiểm tra ngày 13/12.',owner:'Nhóm Cơ điện',
+   revs:[{rev:'00',date:'01/12',by:'Thiết kế',status:'Thay thế',f:{'Vị trí đèn số 8':'Theo bản vẽ gốc','Loại':'LED 4000 K'}},
+         {rev:'01',date:'09/12',by:'Chủ đầu tư duyệt CR04',status:'Hiệu lực',f:{'Vị trí đèn số 8':'Dịch trái 5 cm','Loại':'LED 4000 K'}}],cur:'01'},
+  {id:'o5',code:'WT05',name:'Sàn văn phòng',area:'Tầng 5',floor:'T5',trade:'Hoàn thiện',act:100,plan:100,w:20,order:'PO05 · Đã nhận',orderWarn:0,received:'150/150 m²',need:'06/12',accept:'Đạt 150 m²',docs:'Đủ theo mẫu',docsWarn:0,ev:'Biên bản NT05 · 11/12',evNote:'Phạm vi 150 m². Đại diện thi công và giám sát xác nhận đạt trong tình huống mẫu. Không còn lỗi mở.',track:'Đặt 01/12, nhận 06/12. Hoàn thành 10/12, nghiệm thu 11/12.',owner:'Nhóm Hoàn thiện',
+   revs:[{rev:'00',date:'01/12',by:'Thiết kế',status:'Thay thế',f:{'Hướng lát tại cửa':'Theo bản vẽ gốc','Vật liệu':'Thảm xám T01'}},
+         {rev:'01',date:'05/12',by:'Chủ đầu tư duyệt CR05',status:'Hiệu lực',f:{'Hướng lát tại cửa':'Khớp hướng hành lang','Vật liệu':'Thảm xám T01'}}],cur:'01'}],
+ changes:[
+  {id:'CR00',obj:'o1',at:'07/12 10:30',sev:'Nhỏ',kind:'Vật liệu',before:'Nẹp bạc',after:'Nẹp đen',impact:'0 đồng · 0 ngày',cost:0,days:0,status:'Đã duyệt',reason:'Đồng bộ màu khung cửa',by:'Nhóm Thiết kế',decided:'08/12'},
+  {id:'CR01',obj:'o1',at:'12/12 09:10',sev:'Lớn',kind:'Vật liệu',before:'Đá nhân tạo A01',after:'Đá tự nhiên M02',impact:'+42 triệu · +3 ngày',cost:42e6,days:3,status:'Chờ duyệt',reason:'Tăng độ nổi của vân đá',by:'Nhóm Nội thất',dec:'D01'},
+  {id:'CR02',obj:'o2',at:'11/12 15:30',sev:'Nhỏ',kind:'Vật liệu',before:'Laminate sồi S01',after:'Óc chó N02',impact:'0 đồng · 0 ngày',cost:0,days:0,status:'Chờ duyệt',reason:'Đồng màu với bàn họp',by:'Nhóm Thiết kế',dec:'D02'},
+  {id:'CR03',obj:'o3',at:'10/12 10:20',sev:'Lớn',kind:'Vật liệu',before:'Gạch 800 × 800',after:'Gạch 600 × 1200',impact:'+18 triệu · +2 ngày',cost:18e6,days:2,status:'Đã duyệt',reason:'Giảm số đường ron',by:'Nhóm Mua hàng',decided:'10/12'},
+  {id:'CR04',obj:'o4',at:'09/12 14:00',sev:'Nhỏ',kind:'Thiết kế',before:'Đèn số 8 theo bản vẽ',after:'Dịch đèn số 8 sang trái 5 cm',impact:'0 đồng · 0 ngày',cost:0,days:0,status:'Đã duyệt',reason:'Căn giữa trục cửa',by:'Nhóm Cơ điện',decided:'09/12'},
+  {id:'CR05',obj:'o5',at:'05/12 08:40',sev:'Nhỏ',kind:'Biện pháp',before:'Hướng lát gốc',after:'Đổi hướng lát tại cửa',impact:'0 đồng · 0 ngày',cost:0,days:0,status:'Đã duyệt',reason:'Khớp hướng hành lang',by:'Nhóm Hoàn thiện',decided:'05/12'}],
+ decisions:[
+  {id:'D01',obj:'o1',cr:'CR01',title:'Chốt đá quầy lễ tân',due:'12/12 17:00',dueLabel:'Hôm nay',urgent:1,rank:0,summary:'Đá tự nhiên tăng 42 triệu và thêm 3 ngày giao hàng.',late:'Trễ lắp quầy ngày 19/12, kéo theo khai trương sảnh.',by:'Nhóm Nội thất',approver:'Chủ đầu tư',status:'Chờ quyết định',version:3,current:'A01',rec:'A01',
+   opts:[{id:'A01',name:'Đá nhân tạo A01',desc:'Giữ phương án hiện hành',price:84e6,deliver:'18/12',maker:'Minh họa',origin:'—',color:['#eee6d8','#afa094'],scores:[3,4,5,5,4,4],ok:1},
+         {id:'M02',name:'Đá tự nhiên M02',desc:'Vân đá nổi hơn',price:126e6,deliver:'21/12',maker:'Minh họa',origin:'—',color:['#d6b683','#724933'],scores:[5,4,2,2,4,4],ok:1}]},
+  {id:'D02',obj:'o2',cr:'CR02',title:'Chọn màu vách phòng họp',due:'14/12',dueLabel:'Trước 14/12',urgent:0,rank:1,summary:'Hai mẫu cùng giá. Xưởng chờ mã màu để sản xuất.',late:'Xưởng không kịp giao 22/12.',by:'Nhóm Thiết kế',approver:'Chủ đầu tư',status:'Chờ quyết định',version:1,current:'S01',rec:'N02',
+   opts:[{id:'S01',name:'Laminate sồi S01',desc:'Sồi sáng',price:60e6,deliver:'22/12',maker:'Minh họa',origin:'—',color:['#eee6d8','#afa094'],scores:[3,4,4,4,4,null],ok:1},
+         {id:'N02',name:'Laminate óc chó N02',desc:'Óc chó trầm',price:60e6,deliver:'22/12',maker:'Minh họa',origin:'—',color:['#d6b683','#724933'],scores:[5,4,4,4,4,4],ok:1}]}],
+ po:{PO03:{obj:'o3',ordered:100,receipts:[{lot:'A',date:'11/12',qty:80,pass:80,fail:0}],accepted:60,need:100,unit:'m²'}},
+ gantt:[{id:'WT05',name:'Sàn văn phòng · T5',b:[2,9],c:[2,10],a:[2,10],f:null,crit:0},{id:'WT04',name:'Đèn hành lang · T3',b:[3,9],c:[3,9],a:[3,9],f:[13,13],crit:0},{id:'WT03',name:'Gạch nền · Sảnh G',b:[5,12],c:[5,14],a:[5,12],f:[13,16],crit:0},{id:'WT01',name:'Quầy lễ tân · Sảnh G',b:[8,19],c:[8,19],a:[8,12],f:[13,19],crit:0},{id:'WT02',name:'Vách phòng họp · T2',b:[10,22],c:[10,22],a:[10,12],f:[13,23],crit:1},{id:'BG',name:'Vệ sinh & bàn giao gói',b:[23,31],c:[23,31],a:null,f:[24,35],crit:1}],
+ cost:[{code:'WT01',name:'Quầy lễ tân',base:84,adj:0,pending:42,committed:0,accepted:0,paid:0},{code:'WT02',name:'Vách phòng họp',base:60,adj:0,pending:0,committed:0,accepted:0,paid:0},{code:'WT03',name:'Gạch nền',base:120,adj:18,pending:0,committed:138,accepted:83,paid:60},{code:'WT04',name:'Đèn hành lang',base:36,adj:0,pending:0,committed:36,accepted:0,paid:18},{code:'WT05',name:'Sàn văn phòng',base:90,adj:0,pending:0,committed:90,accepted:90,paid:81}],
+ defects:{PL04:{obj:'o4',status:'Mở',photo:false,recheck:false,docs:false}},
+ costEvents:[{key:'CR03',amount:18e6,note:'Phát sinh CR03 đã duyệt'}],
+ audit:[
+  {obj:'o1',at:'08/12 09:00',entered:'08/12 09:02',actor:'Chủ đầu tư',type:'Quyết định',text:'Duyệt CR00 · nẹp bạc → nẹp đen'},
+  {obj:'o1',at:'07/12 10:30',entered:'07/12 10:35',actor:'Nhóm Thiết kế',type:'Sửa đổi',text:'Trình CR00 · đổi nẹp'},
+  {obj:'o1',at:'12/12 09:10',entered:'12/12 09:12',actor:'Nhóm Nội thất',type:'Sửa đổi',text:'Trình CR01 · đá nhân tạo A01 → đá tự nhiên M02'},
+  {obj:'o3',at:'11/12 14:00',entered:'11/12 16:20',actor:'Kho',type:'Đặt hàng',text:'Nhận 80 m² lô A từ PO03'},
+  {obj:'o3',at:'11/12 15:00',entered:'11/12 17:05',actor:'Giám sát',type:'Nghiệm thu',text:'NT03 nghiệm thu 60 m²'},
+  {obj:'o4',at:'12/12 08:30',entered:'12/12 08:40',actor:'Giám sát',type:'Nghiệm thu',text:'Lập phiếu lỗi PL04 · đèn số 8 lệch trục'},
+  {obj:'o5',at:'11/12 10:00',entered:'11/12 10:15',actor:'Giám sát',type:'Nghiệm thu',text:'Biên bản NT05 đạt 150 m²'}]
+};}
+
+
+
+function curMat(o){var r=o.revs.filter(function(r){return r.rev===o.cur;})[0]||o.revs[0]||{f:{}};var f=r.f;return f['Vật liệu mặt']||f['Vật liệu']||f['Quy cách']||f['Loại']||'';}
+
+/* Quyền xem: nhà thầu chỉ thấy bộ môn được giao (cột scope trong tab ThanhVien, phân cách bằng dấu phẩy). */
+function canSee(user,o){if(!user)return false;if(user.role!=='nt')return true;var sc=String(user.scope||'').split(',').map(function(x){return x.trim();}).filter(String);return sc.indexOf(o.trade)>=0;}
+function canSeePrice(user){return user&&user.role!=='nt';}
+function canDecide(user){return user&&user.role==='cdt';}
+function canIssue(user){return user&&(user.role==='cdt'||user.role==='qlda');}
+
+function progress(S,pred){
+  var xs=S.objects.filter(pred||function(){return true;});
+  if(!xs.length)return{ok:false,why:'Phạm vi trống'};
+  if(xs.some(function(o){return !(o.w>0);}))return{ok:false,why:'Thiếu trọng số, phạm vi chưa đủ dữ liệu'};
+  var W=xs.reduce(function(a,o){return a+o.w;},0);
+  var act=xs.reduce(function(a,o){return a+o.w*Math.min(100,o.act);},0)/W, plan=xs.reduce(function(a,o){return a+o.w*o.plan;},0)/W;
+  return{ok:true,act:act,plan:plan,gap:act-plan,n:xs.length};
+}
+function lockWeights(S){var sum=S.objects.reduce(function(a,o){return a+(o.w||0);},0);
+  if(S.objects.some(function(o){return !(o.w>0);}))return{ok:false,msg:'Có hạng mục chưa có trọng số.'};
+  if(Math.abs(sum-100)>1e-9)return{ok:false,msg:'Tổng trọng số là '+tr(sum)+'%, phải bằng 100% trước khi khóa.'};
+  S.weightsLocked=true;return{ok:true};}
+function score(opt){if(opt.scores.some(function(s){return s==null;}))return null;return opt.scores.reduce(function(a,s,i){return a+s*CRIT[i][1];},0)/100;}
+function openDecisions(S){return S.decisions.filter(function(d){return d.status==='Chờ quyết định';}).sort(function(a,b){return b.urgent-a.urgent||a.rank-b.rank;});}
+function audit(S,obj,actor,type,text){S.audit.push({obj:obj,at:stamp(S),entered:stamp(S),actor:actor,type:type,text:text,_new:1});}
+
+function resolve(S,decId,a){
+  var d=S.decisions.filter(function(x){return x.id===decId;})[0];if(!d)return{code:404,msg:'Không tìm thấy quyết định trong dự án.'};
+  if(a.role!=='cdt')return{code:403,msg:'Vai trò hiện tại không có thẩm quyền quyết định.'};
+  if(Number(a.expectedVersion)!==Number(d.version))return{code:409,msg:'Hồ sơ đã thay đổi bởi phiên khác (bản '+d.version+'). Tải lại để xem khác biệt trước khi quyết định.'};
+  if(d.status!=='Chờ quyết định')return{code:409,msg:'Quyết định đã được ghi trước đó.'};
+  var reason=String(a.reason||'').trim();
+  if(reason.length<3)return{code:422,msg:'Cần nhập lý do.',fields:['reason']};
+  if(a.outcome==='approve'&&!d.opts.some(function(o){return o.id===a.optionId;}))return{code:422,msg:'Chưa chọn phương án.',fields:['optionId']};
+  if(a.outcome==='approve'&&a.optionId!==d.rec&&reason.length<10)return{code:422,msg:'Duyệt khác khuyến nghị cần lý do cụ thể hơn.',fields:['reason']};
+  var cr=S.changes.filter(function(c){return c.id===d.cr;})[0];
+  var o=S.objects.filter(function(x){return x.id===d.obj;})[0];
+  var nr=o?o.revs.filter(function(r){return r.status==='Đang trình';})[0]:null;
+  d.version=Number(d.version)+1;d.reason=reason;d.decidedBy=a.actor;d.decidedAt=stamp(S);
+  if(a.outcome==='approve'){
+    d.status='Đã duyệt';d.selected=a.optionId;if(nr)nr.status=a.optionId===d.current?'Bị từ chối':'Đã duyệt, chờ phát hành';
+    if(cr){if(a.optionId===d.current){cr.status='Từ chối';cr.note='Giữ phương án hiện hành '+a.optionId;}else cr.status='Đã duyệt · chờ phát hành';}
+  }else if(a.outcome==='reject'){if(nr)nr.status='Bị từ chối';d.status='Đã từ chối';if(cr){cr.status='Từ chối';cr.note='Bản gốc còn hiệu lực';}}
+  else{d.status='Yêu cầu bổ sung';if(cr)cr.status='Yêu cầu bổ sung';}
+  audit(S,d.obj,a.actor,'Quyết định',d.id+' · '+d.status+(d.selected?' '+d.selected:'')+' · '+reason);
+  return{code:200};
+}
+function issue(S,crId,actor){
+  var cr=S.changes.filter(function(c){return c.id===crId;})[0];
+  if(!cr||cr.status!=='Đã duyệt · chờ phát hành')return{code:422,msg:'Chỉ phát hành thay đổi đã duyệt.'};
+  var o=S.objects.filter(function(x){return x.id===cr.obj;})[0];
+  var nr=o.revs.filter(function(r){return r.status==='Đã duyệt, chờ phát hành';})[0];
+  if(!nr)return{code:422,msg:'Không tìm thấy phiên bản đã duyệt để phát hành.'};
+  o.revs.forEach(function(r){if(r.status==='Hiệu lực')r.status='Thay thế';});
+  nr.status='Hiệu lực';o.cur=nr.rev;
+  cr.status='Đã duyệt';cr.decided=S.asOf.slice(0,5);
+  if(cr.cost&&!S.costEvents.some(function(e){return e.key===cr.id;}))S.costEvents.push({key:cr.id,amount:cr.cost,note:'Phát sinh '+cr.id+' đã phát hành',_new:1});
+  audit(S,o.id,actor,'Sửa đổi','Phát hành '+cr.id+' · bản '+nr.rev+' có hiệu lực. Ngày bàn giao không tự đổi.');
+  return{code:200};
+}
+function poSum(S,poId){var p=S.po[poId];var del=p.receipts.reduce(function(a,r){return a+Number(r.qty);},0),ok=p.receipts.reduce(function(a,r){return a+Number(r.pass);},0);
+  return{delivered:del,inputOk:ok,notDelivered:Math.max(0,p.ordered-del),shortForWork:Math.max(0,p.need-ok),accepted:p.accepted};}
+function receive(S,poId,a,actor){
+  var p=S.po[poId];if(!p)return{code:404,msg:'Không tìm thấy đơn hàng.'};
+  var qty=Number(a.qty),pass=Number(a.pass),fail=Number(a.fail);
+  if(!(qty>0)||pass<0||fail<0||pass+fail!==qty)return{code:422,msg:'Số đạt + số loại phải bằng số nhận.'};
+  p.receipts.push({lot:String.fromCharCode(65+p.receipts.length),date:S.asOf.slice(0,5),qty:qty,pass:pass,fail:fail,_new:1});
+  audit(S,p.obj,actor||'Kho','Đặt hàng',poId+' · nhận '+qty+' '+p.unit+', đạt '+pass+', loại '+fail);
+  var r=poSum(S,poId);r.code=200;return r;
+}
+function poOf(S,objId){var k=Object.keys(S.po).filter(function(k){return S.po[k].obj===objId;});return k;}
+function defectsOf(S,objId){return Object.keys(S.defects).filter(function(k){return S.defects[k].obj===objId;});}
+function handover(S,objId){var open=defectsOf(S,objId).filter(function(k){return S.defects[k].status!=='Đã đóng';});
+  if(open.length)return{code:422,msg:'Bị chặn: phiếu lỗi '+open.join(', ')+' còn mở. Cần ảnh sau sửa, giám sát kiểm tra lại và hồ sơ đầy đủ.'};return{code:200};}
+function defectStep(S,id,step,role,actor){var d=S.defects[id];if(!d)return{code:404,msg:'Không tìm thấy phiếu lỗi.'};
+  var r;
+  if(step==='photo'){if(['nt','qlda'].indexOf(role)<0)return{code:403,msg:'Chỉ nhà thầu hoặc Ban QLDA tải ảnh sau sửa.'};d.photo=true;r={code:200,msg:'Đã ghi nhận ảnh sau sửa. Lỗi vẫn mở, chờ giám sát kiểm tra lại.'};}
+  else if(step==='recheck'){if(role!=='gs')return{code:403,msg:'Chỉ giám sát xác nhận kiểm tra lại.'};if(!d.photo)return{code:422,msg:'Chưa có ảnh sau sửa.'};d.recheck=true;r={code:200,msg:'Giám sát xác nhận đạt khi kiểm tra lại.'};}
+  else if(step==='close'){if(role!=='gs')return{code:403,msg:'Chỉ giám sát đóng lỗi. Nhà thầu báo xong không tự đóng.'};if(!d.recheck)return{code:422,msg:'Chưa kiểm tra lại.'};d.docs=true;d.status='Đã đóng';d.closedBy=actor;d.closedAt=stamp(S);
+    var o=S.objects.filter(function(x){return x.id===d.obj;})[0];if(o&&defectsOf(S,o.id).every(function(k){return S.defects[k].status==='Đã đóng';})){o.docs='Đủ hồ sơ';o.docsWarn=0;if(/kiểm tra lại/i.test(o.accept))o.accept='Đạt sau kiểm tra lại';}
+    r={code:200,msg:'Đã kiểm hồ sơ và đóng lỗi. Có thể chuyển bước.'};}
+  else return{code:422,msg:'Bước không hợp lệ.'};
+  audit(S,d.obj,actor||role,'Nghiệm thu',id+' · '+r.msg);return r;}
+function cpm(tasks){var ids=tasks.map(function(t){return t.id;}),by={};tasks.forEach(function(t){by[t.id]=t;});
+  var seen={},order=[];function visit(id,stack){if(stack.indexOf(id)>=0)throw new Error('Chu trình phụ thuộc: '+stack.concat([id]).join(' → '));if(seen[id])return;stack.push(id);by[id].pred.forEach(function(p){visit(p,stack);});stack.pop();seen[id]=1;order.push(id);}
+  ids.forEach(function(id){visit(id,[]);});
+  var ES={},EF={};order.forEach(function(id){ES[id]=Math.max.apply(null,[0].concat(by[id].pred.map(function(p){return EF[p];})));EF[id]=ES[id]+by[id].dur;});
+  var T=Math.max.apply(null,ids.map(function(i){return EF[i];})),LF={},LS={};order.slice().reverse().forEach(function(id){var succ=tasks.filter(function(t){return t.pred.indexOf(id)>=0;});LF[id]=succ.length?Math.min.apply(null,succ.map(function(s){return LS[s.id];})):T;LS[id]=LF[id]-by[id].dur;});
+  return{total:T,critical:order.filter(function(id){return LS[id]-ES[id]===0;})};}
+function costCalc(a){var cur=a.base+a.approvedAdj.reduce(function(x,y){return x+y;},0);return{current:cur,overrun:a.forecast-cur};}
+function unreviewedCells(S){var out=[];FLOORS.forEach(function(f){TRADES.forEach(function(t){var k=f+'|'+t;if(!NA[k]&&(UNREVIEWED[f]||UNREVIEWED[k])&&!S.objects.some(function(o){return o.floor===f&&o.trade===t;}))out.push(f+' × '+t);});});return out;}
+function cellStatus(S,f,t){var k=f+'|'+t;if(NA[k])return['c-na','Không áp dụng · đã xác nhận'];
+  var xs=S.objects.filter(function(o){return o.floor===f&&o.trade===t;});
+  if(!xs.length)return(UNREVIEWED[f]||UNREVIEWED[k])?['c-unrev','Chưa rà soát']:['c-grey','Chưa đến hạn'];
+  var o=xs[0],df=defectsOf(S,o.id).some(function(k2){return S.defects[k2].status!=='Đã đóng';});
+  if(df||o.orderWarn&&/thiếu/i.test(o.order))return['c-red','Trễ / lỗi'];
+  if(S.decisions.some(function(d){return d.obj===o.id&&d.status==='Chờ quyết định';}))return['c-orange','Chờ quyết định'];
+  if(o.act<100)return['c-yellow','Đang làm'];
+  return o.docsWarn?['c-orange','Chờ hồ sơ']:['c-green','Hoàn tất đủ hồ sơ'];}
+function alerts(S){var A=[];
+  openDecisions(S).forEach(function(d){A.push({rule:'Quyết định sắp hết hạn',target:d.id,sev:d.urgent?'Cao':'Trung bình',text:d.title+' · hạn '+d.due,owner:d.approver});});
+  Object.keys(S.po).forEach(function(k){var p=S.po[k],s=poSum(S,k);if(s.notDelivered>0)A.push({rule:'Giao thiếu',target:k,sev:'Cao',text:k+' còn thiếu '+s.notDelivered+' '+p.unit,owner:'Mua hàng'});});
+  Object.keys(S.defects).forEach(function(k){var d=S.defects[k];if(d.status!=='Đã đóng')A.push({rule:'Lỗi chưa đóng',target:k,sev:'Trung bình',text:k+' · chờ ảnh và kiểm tra lại',owner:'Giám sát'});});
+  S.objects.forEach(function(o){if(o.docsWarn)A.push({rule:'Thiếu hồ sơ',target:o.code,sev:'Trung bình',text:o.name+' · '+o.docs,owner:o.owner});});
+  S.objects.forEach(function(o){if(o.act>=100&&!/^Đạt/.test(o.accept))A.push({rule:'Làm xong chưa nghiệm thu',target:o.code,sev:'Trung bình',text:o.name+' · '+o.accept,owner:'Giám sát'});});
+  unreviewedCells(S).forEach(function(c){A.push({rule:'Khu vực chưa rà',target:c,sev:'Thấp',text:'Ô ma trận '+c+' chưa rà soát phạm vi',owner:'Ban QLDA'});});
+  (S.boqUnlinked||[]).forEach(function(b){A.push({rule:'BOQ chưa gắn việc',target:b.code,sev:'Thấp',text:'Dòng BOQ “'+b.name+'” chưa gắn công việc',owner:'QS'});});
+  var seen={};return A.filter(function(a){var k=a.rule+'|'+a.target;if(seen[k])return false;seen[k]=1;return true;});}
+
+/* Kiểm thử nghiệm thu (mục 12) chạy trên bản sao dữ liệu mẫu. */
+function runAcceptanceTests(){
+  var CDT={role:'cdt'},T,r;
+  function seedT(){var x=SEED();x.boqUnlinked=[{code:'BOQ-0412',name:'Len chân tường gỗ'}];return x;}
+  var out=[];
+  function t(id,name,f){var res;try{res=f();}catch(e){res=[false,'Lỗi: '+e.message];}out.push({id:id,name:name,pass:res[0],detail:res[1]});}
+  t('T01','Mở seed, lọc phạm vi G',function(){var T=seedT(),a=progress(T),g=progress(T,function(o){return o.area==='Sảnh G';});return[a.act===70&&a.plan===78&&a.gap===-8&&T.forecast.lateDays===4&&g.act===60&&g.plan===75,'Gói '+a.act+'/'+a.plan+', chậm '+(-a.gap)+' điểm, muộn '+T.forecast.lateDays+' ngày; G '+g.act+'/'+g.plan];});
+  t('T02','Đổi trọng số thành 40/15/15/15/15',function(){var T=seedT();[40,15,15,15,15].forEach(function(w,i){T.objects[i].w=w;});var p=progress(T);var T2=seedT();T2.objects[1].w=null;var l=lockWeights(T2);return[Math.abs(p.act-62.5)<1e-9&&Math.abs(p.plan-73.5)<1e-9&&!l.ok,'Thực tế '+p.act+'%, KH '+p.plan+'%; khóa khi thiếu: '+l.msg];});
+  t('T03','Tìm “nep”, CR00 và WT01',function(){var T=seedT();var hit=T.changes.filter(function(c){return norm([c.id,c.before,c.after].join(' ')).indexOf('nep')>=0;});var w=T.changes.filter(function(c){return c.obj==='o1';});var T2=seedT();resolve(T2,'D01',{outcome:'approve',optionId:'M02',reason:'Ưu tiên thẩm mỹ sảnh chính',expectedVersion:3,actor:'CĐT',role:'cdt'});issue(T2,'CR01','CĐT');var o=T2.objects[0],cur=o.revs.filter(function(r){return r.rev===o.cur;})[0];
+    return[hit.some(function(c){return c.id==='CR00';})&&w.some(function(c){return c.sev==='Nhỏ'&&c.at.indexOf('07')===0;})&&w.some(function(c){return c.sev==='Lớn'&&c.at.indexOf('12')===0;})&&cur.f['Nẹp']==='Nẹp đen','Tìm thấy '+hit.map(function(c){return c.id;}).join(', ')+'; sau đổi đá nẹp vẫn là '+cur.f['Nẹp']];});
+  t('T04','Mở CR01 và từ chối M02',function(){var T=seedT(),n0=openDecisions(T).length,c0=T.costEvents.reduce(function(a,e){return a+e.amount;},0);resolve(T,'D01',{outcome:'reject',reason:'Không chấp nhận thêm 3 ngày',expectedVersion:3,actor:'CĐT',role:'cdt'});var o=T.objects[0];
+    return[o.cur==='01'&&curMat(o)==='Đá nhân tạo A01'&&openDecisions(T).length===n0-1&&T.costEvents.reduce(function(a,e){return a+e.amount;},0)===c0&&T.decisions[0].opts.length===2,'A01 hiệu lực, quyết định chờ '+n0+' → '+openDecisions(T).length+', chi phí không cộng 42 triệu, M02 và lý do được giữ'];});
+  t('T05','Duyệt M02 đồng thời từ hai phiên',function(){var T=seedT(),args={outcome:'approve',optionId:'M02',reason:'Ưu tiên thẩm mỹ sảnh chính',expectedVersion:3,actor:'CĐT',role:'cdt'};var r1=resolve(T,'D01',args),r2=resolve(T,'D01',args);var before=curMat(T.objects[0]);issue(T,'CR01','CĐT');issue(T,'CR01','CĐT');var after=curMat(T.objects[0]),cnt=T.costEvents.filter(function(e){return e.key==='CR01';}).length;
+    return[r1.code===200&&r2.code===409&&before==='Đá nhân tạo A01'&&after==='Đá tự nhiên M02'&&cnt===1&&T.forecast.date==='04/01/2027','Phiên 1: '+r1.code+', phiên 2: '+r2.code+'; trước phát hành '+before+', sau '+after+'; ghi chi phí '+cnt+' lần; bàn giao giữ '+T.forecast.date];});
+  t('T06','PO03 nhận bù 20, đạt 15, loại 5',function(){var T=seedT(),r=receive(T,'PO03',{qty:20,pass:15,fail:5});return[r.delivered===100&&r.inputOk===95&&r.accepted===60,'Đã giao '+r.delivered+', đạt đầu vào '+r.inputOk+', nghiệm thu thi công '+r.accepted];});
+  t('T07','WT04 thử bàn giao khi PL04 mở',function(){var T=seedT(),a=handover(T,'o4');defectStep(T,'PL04','photo','nt');var b=handover(T,'o4'),self=defectStep(T,'PL04','close','nt');defectStep(T,'PL04','recheck','gs');defectStep(T,'PL04','close','gs');var c=handover(T,'o4');
+    return[a.code===422&&b.code===422&&self.code===403&&c.code===200,'Ban đầu bị chặn; tải ảnh vẫn chặn; nhà thầu tự đóng bị từ chối; sau giám sát + hồ sơ thì cho chuyển bước'];});
+  t('T09','BOQ chưa nối việc, ô chưa rà',function(){var T=seedT(),a1=alerts(T).length,a2=alerts(T).length,A=alerts(T);return[A.some(function(a){return a.rule==='BOQ chưa gắn việc';})&&A.some(function(a){return a.rule==='Khu vực chưa rà';})&&a1===a2,'Có cảnh báo BOQ và ô chưa rà; chạy lại không nhân đôi ('+a1+' = '+a2+')'];});
+  t('T10','Nhà thầu khác gói mở hồ sơ hoặc duyệt',function(){var T=seedT(),u={role:'nt',scope:'Cơ điện'},r=resolve(T,'D01',{outcome:'approve',optionId:'M02',reason:'thử quyền truy cập',expectedVersion:3,actor:'NT',role:'nt'});return[!canSee(u,T.objects[0])&&canSee(u,T.objects[3])&&r.code===403&&!canSeePrice(u),'Không thấy WT01, thấy WT04, không thấy giá; duyệt trả '+r.code];});
+  t('T11','Mạng A 2 → B 3, C 4 độc lập',function(){var r=cpm([{id:'A',dur:2,pred:[]},{id:'B',dur:3,pred:['A']},{id:'C',dur:4,pred:[]}]),cyc='';try{cpm([{id:'A',dur:2,pred:['B']},{id:'B',dur:3,pred:['A']}]);}catch(e){cyc=e.message;}return[r.total===5&&r.critical.join('')==='AB'&&!!cyc,'Tổng '+r.total+' ngày, găng '+r.critical.join('–')+'; thêm B → A: '+cyc];});
+  t('T12','Ngân sách 40 tỷ, duyệt +1,7 tỷ, dự báo 42,4 tỷ',function(){var r=costCalc({base:40e9,approvedAdj:[1.7e9],pendingAdj:[0.5e9],forecast:42.4e9});return[r.current===41.7e9&&Math.round(r.overrun)===0.7e9,'Ngân sách hiện tại '+r.current/1e9+' tỷ, vượt '+Math.round(r.overrun/1e6)+' triệu'];});
+  t('T15','Dự án trống',function(){var T=seedT();T.objects=[];var p=progress(T);return[!p.ok,'Phạm vi trống báo “'+p.why+'”, không hiện số demo'];});
+  return out;
+}
+
+/* Danh sách xuất sang trình duyệt. */
+var LOGIC_FUNCS=[h,norm,tr,money,clone,stamp,dt,SEED,curMat,canSee,canSeePrice,canDecide,canIssue,progress,lockWeights,score,openDecisions,audit,resolve,issue,poSum,receive,poOf,defectsOf,handover,defectStep,cpm,costCalc,unreviewedCells,cellStatus,alerts,runAcceptanceTests];
+var LOGIC_CONSTS={CRIT:CRIT,PHASES:PHASES,FLOORS:FLOORS,TRADES:TRADES,NA:NA,UNREVIEWED:UNREVIEWED,ROLES:ROLES};
+function logicSource(){return Object.keys(LOGIC_CONSTS).map(function(k){return 'var '+k+'='+JSON.stringify(LOGIC_CONSTS[k])+';';}).join('\n')+'\n'+LOGIC_FUNCS.map(String).join('\n');}
+
+/* Tạo mới (pure) — máy chủ gọi rồi lưu. */
+function nextCode(list,prefix,width){var n=0;list.forEach(function(x){var m=String(x).match(new RegExp('^'+prefix+'(\\d+)$'));if(m)n=Math.max(n,Number(m[1])+1);});return prefix+String(n).padStart(width||2,'0');}
+function addObject(S,a,actor){
+  var code=String(a.code||'').trim(),name=String(a.name||'').trim();
+  if(!code||!name)return{code:422,msg:'Cần mã và tên hạng mục.',fields:['code','name']};
+  if(S.objects.some(function(o){return o.code===code;}))return{code:409,msg:'Mã '+code+' đã tồn tại trong dự án.'};
+  var id=nextCode(S.objects.map(function(o){return o.id;}),'o',1);
+  var o={id:id,code:code,name:name,area:a.area||'',floor:a.floor||'',trade:a.trade||'',act:Number(a.act)||0,plan:Number(a.plan)||0,w:a.w===''||a.w==null?null:Number(a.w),
+    order:'Chưa đặt',orderWarn:1,received:'',need:a.need||'',accept:'Chưa đến bước',docs:'Chưa có hồ sơ',docsWarn:1,ev:'',evNote:'',track:'',owner:a.owner||'',
+    revs:[{rev:'00',date:S.asOf.slice(0,5),by:actor,status:'Hiệu lực',f:{'Vật liệu':a.material||'—'}}],cur:'00'};
+  S.objects.push(o);S.weightsLocked=false;
+  audit(S,id,actor,'Sửa đổi','Tạo hạng mục '+code+' · '+name);return{code:200,id:id};
+}
+function proposeChange(S,a,actor){
+  var o=S.objects.filter(function(x){return x.id===a.obj;})[0];if(!o)return{code:404,msg:'Không tìm thấy hạng mục.'};
+  if(!String(a.after||'').trim()||!String(a.reason||'').trim())return{code:422,msg:'Cần nội dung mới và lý do.',fields:['after','reason']};
+  if(o.revs.some(function(r){return r.status==='Đang trình'||r.status==='Đã duyệt, chờ phát hành';}))return{code:409,msg:'Hạng mục đang có một đề xuất chưa xong. Xử lý đề xuất đó trước.'};
+  var crId=nextCode(S.changes.map(function(c){return c.id;}),'CR',2);
+  var cost=Math.round(Number(a.cost)||0),days=Math.round(Number(a.days)||0);
+  var cur=o.revs.filter(function(r){return r.rev===o.cur;})[0];
+  var f=clone(cur.f);var mk=f['Vật liệu mặt']!=null?'Vật liệu mặt':f['Vật liệu']!=null?'Vật liệu':f['Quy cách']!=null?'Quy cách':'Vật liệu';
+  var before=a.before||f[mk]||'';f[mk]=a.after;
+  var rev=String(Math.max.apply(null,o.revs.map(function(r){return Number(r.rev);}))+1).padStart(2,'0');
+  o.revs.push({rev:rev,date:S.asOf.slice(0,5),by:'Đề xuất '+crId,status:'Đang trình',f:f});
+  var impact=(cost>=0?'+':'')+(cost/1e6).toLocaleString('vi-VN')+' triệu · '+(days>=0?'+':'')+days+' ngày';
+  var cr={id:crId,obj:o.id,at:stamp(S),sev:a.sev==='Lớn'?'Lớn':'Nhỏ',kind:a.kind||'Vật liệu',before:before,after:a.after,impact:impact,cost:cost,days:days,status:'Chờ duyệt',reason:a.reason,by:actor};
+  S.changes.push(cr);
+  var decId=nextCode(S.decisions.map(function(d){return d.id;}),'D',2);
+  var curId=a.curOptId||'HT',newId=a.newOptId||'DX';
+  cr.dec=decId;
+  S.decisions.push({id:decId,obj:o.id,cr:crId,title:a.title||('Quyết định '+crId+' · '+o.name),due:a.due||'',dueLabel:a.due?('Trước '+a.due):'Chưa đặt hạn',urgent:a.urgent?1:0,rank:S.decisions.length,summary:a.summary||(before+' → '+a.after+' · '+impact),late:a.late||'',by:actor,approver:'Chủ đầu tư',status:'Chờ quyết định',version:1,current:curId,rec:a.rec==='new'?newId:curId,
+    opts:[{id:curId,name:before,desc:'Giữ phương án hiện hành',price:Number(a.curPrice)||0,deliver:a.curDeliver||'',maker:'',origin:'',color:['#eee6d8','#afa094'],scores:[null,null,null,null,null,null],ok:1},
+          {id:newId,name:a.after,desc:a.reason,price:(Number(a.curPrice)||0)+cost,deliver:a.newDeliver||'',maker:'',origin:'',color:['#d6b683','#724933'],scores:[null,null,null,null,null,null],ok:1}]});
+  audit(S,o.id,actor,'Sửa đổi','Trình '+crId+' · '+before+' → '+a.after+' · '+impact);
+  return{code:200,id:crId};
+}
+LOGIC_FUNCS.push(nextCode,addObject,proposeChange);

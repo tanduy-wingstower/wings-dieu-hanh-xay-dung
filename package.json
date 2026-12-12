@@ -1,0 +1,11 @@
+{
+  "name": "wings-dieu-hanh-xay-dung",
+  "private": true,
+  "description": "Wings Tower · Điều hành xây dựng (Google Apps Script + Google Sheets)",
+  "scripts": {
+    "test": "node test/run.js",
+    "preview": "node dev/build-preview.js > dist/preview.html",
+    "push": "clasp push",
+    "deploy": "clasp deploy -d \"Phát hành\""
+  }
+}

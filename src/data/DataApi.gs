@@ -11,7 +11,7 @@ function doPost(e){
   var out;
   try{
     var req=JSON.parse(e.postData.contents||'{}'),P=PropertiesService.getScriptProperties();
-    var key=P.getProperty('API_KEY');
+    var key=P.getProperty('API_KEY')||(typeof WINGS_CONFIG!=='undefined'?WINGS_CONFIG.API_KEY:'');
     if(!key||req.key!==key)return json_({code:401,msg:'Sai khóa API giữa hai phần.'});
     var who=verifyIdToken_(req.token,P.getProperty('UI_AUDIENCE'));
     if(!who.ok)return json_({code:401,msg:who.msg});

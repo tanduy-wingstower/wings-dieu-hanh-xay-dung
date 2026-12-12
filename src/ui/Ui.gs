@@ -16,12 +16,14 @@ function callData_(fn,args){
 function doGet(){
   var w=callData_('whoami');
   if(w.code!==200||!w.ok){
-    var t=HtmlService.createTemplateFromFile('Denied');t.email=w.email||'';t.reason=w.code!==200?w.msg:'';
+    var t=tpl_('Denied');t.email=w.email||'';t.reason=w.code!==200?w.msg:'';
     return t.evaluate().setTitle('Wings Tower · Không có quyền').addMetaTag('viewport','width=device-width,initial-scale=1');}
-  var t2=HtmlService.createTemplateFromFile('Index');t2.logic=logicSource();
+  var t2=tpl_('Index');t2.logic=logicSource();
   return t2.evaluate().setTitle('Wings Tower • Điều hành xây dựng').addMetaTag('viewport','width=device-width,initial-scale=1');
 }
-function include(name){return HtmlService.createHtmlOutputFromFile(name).getContent();}
+/* Bản gộp một tệp (tools/single.js) đặt HTML trong biến HTML_FILES thay vì tệp .html riêng. */
+function tpl_(name){return typeof HTML_FILES!=='undefined'?HtmlService.createTemplate(HTML_FILES[name]):HtmlService.createTemplateFromFile(name);}
+function include(name){return typeof HTML_FILES!=='undefined'?HTML_FILES[name]:HtmlService.createHtmlOutputFromFile(name).getContent();}
 
 /* Hàm trình duyệt gọi qua google.script.run */
 function bootstrap(pid){return callData_('bootstrap',[pid||null]);}

@@ -23,6 +23,9 @@ var TABLES={
   BOQChuaGan:['projectId','code','name'],
   NhatKy:['projectId','seq','obj','at','entered','actor','email','type','text','hashPrev','hash'],
   TepHoSo:['projectId','id','obj','kind','name','driveId','url','sha256','size','mime','uploadedBy','uploadedAt','verifyStatus','verifiedBy','verifiedAt'],
+  SoThayDoi:['projectId','id','date','floor','area','trade','content','source','status','confirmedBy','confirmedAt','ref','mep','costImpact','note','boq','obj','supersededBy','mailUrl'],
+  ViecCho:['projectId','id','task','owner','since','due','related','status','note'],
+  HopDong:['projectId','key','value','ref','date','note'],
   CaiDat:['key','value']
 };
 var NUM={act:1,plan:1,w:1,orderWarn:1,docsWarn:1,cost:1,days:1,urgent:1,rank:1,version:1,price:1,ok:1,ordered:1,accepted:1,need:0,qty:1,pass:1,fail:1,amount:1,base:1,adj:1,pending:1,committed:1,paid:1,crit:1,phaseCurrent:1,forecastLateDays:1,seq:1,size:1,bStart:1,bEnd:1,cStart:1,cEnd:1,aStart:1,aEnd:1,fStart:1,fEnd:1};
@@ -48,7 +51,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v1')==='done')return;
+  if(props.getProperty('setup_v')==='2')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -64,7 +67,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    props.setProperty('setup_v1','done');
+    props.setProperty('setup_v','2');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){return db_().getSheetByName(n);}
@@ -103,6 +106,9 @@ function loadState_(pid){
   S.boqUnlinked=by('BOQChuaGan');
   S.audit=by('NhatKy').map(function(a){return{obj:a.obj,at:a.at,entered:a.entered,actor:a.actor,type:a.type,text:a.text};});
   S.files=by('TepHoSo');
+  S.log=by('SoThayDoi').map(function(r){delete r.projectId;return r;});
+  S.todo=by('ViecCho').map(function(r){delete r.projectId;return r;});
+  S.contract=by('HopDong').map(function(r){delete r.projectId;return r;});
   return S;
 }
 function saveState_(pid,S,tables,email){
@@ -118,7 +124,10 @@ function saveState_(pid,S,tables,email){
     PhatSinh:function(){return S.costEvents.map(function(e){return{key:e.key,amount:e.amount,note:e.note};});},
     ChiPhi:function(){return S.cost||[];},
     TienDo:function(){return(S.gantt||[]).map(function(g){return{id:g.id,name:g.name,bStart:g.b?g.b[0]:'',bEnd:g.b?g.b[1]:'',cStart:g.c?g.c[0]:'',cEnd:g.c?g.c[1]:'',aStart:g.a?g.a[0]:'',aEnd:g.a?g.a[1]:'',fStart:g.f?g.f[0]:'',fEnd:g.f?g.f[1]:'',crit:g.crit};});},
-    BOQChuaGan:function(){return S.boqUnlinked||[];}
+    BOQChuaGan:function(){return S.boqUnlinked||[];},
+    SoThayDoi:function(){return S.log||[];},
+    ViecCho:function(){return S.todo||[];},
+    HopDong:function(){return S.contract||[];}
   };
   tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
@@ -150,7 +159,8 @@ function viewFor_(S,u){
   Object.keys(V.defects).forEach(function(k){if(!ids[V.defects[k].obj])delete V.defects[k];});
   V.audit=V.audit.filter(function(a){return ids[a.obj];});
   V.files=V.files.filter(function(f){return ids[f.obj];});
-  if(!canSeePrice(u)){V.changes.forEach(function(c){c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];}
+  V.log=(V.log||[]).filter(function(r){return!r.obj||ids[r.obj];});
+  if(!canSeePrice(u)){V.changes.forEach(function(c){c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];V.contract=[];V.log.forEach(function(r){r.costImpact='Ẩn theo quyền';});}
   return V;
 }
 function bootstrap(pid){
@@ -182,6 +192,8 @@ function api(action,pid,args){
         r=lockWeights(S);if(r.ok){r.code=200;audit(S,'',actor,'Sửa đổi','Khóa trọng số: '+S.objects.map(function(o){return o.code+' '+o.w+'%';}).join(', '));tables=['DoiTuong','DuAn'];}else r.code=422;break;
       case 'addObject':if(['qlda','cdt','admin'].indexOf(u.role)<0){r={code:403,msg:'Chỉ Ban QLDA thêm hạng mục.'};break;}r=addObject(S,args,actor);tables=['DoiTuong','PhienBan','DuAn'];break;
       case 'proposeChange':if(['qlda','tk','nt','cdt','admin'].indexOf(u.role)<0||!objOk(args.obj)){r={code:403,msg:'Không có quyền trình thay đổi cho hạng mục này.'};break;}r=proposeChange(S,args,actor);tables=['ThayDoi','QuyetDinh','PhuongAn','PhienBan'];break;
+      case 'logSave':r=logSave(S,args,u,actor);tables=['SoThayDoi'];break;
+      case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
       case 'upload':r=upload_(S,pid,u,args,actor);break;
       case 'verify':r=verify_(S,pid,u,args,actor);break;
       case 'verifyAudit':r=verifyAudit();r.code=200;break;

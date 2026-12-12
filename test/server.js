@@ -63,6 +63,16 @@ r=ui.api('saveWeights','WT0607',{weights:r.state.objects.map(o=>({id:o.id,w:o.w}
 p=vm.runInContext('progress',data)(r.state);ok(Math.abs(p.act-6)<1e-9&&Math.abs(p.plan-16)<1e-9,'Tiến độ dự án thật 6/16');
 r=ui.api('proposeChange','WT0607',{obj:r.state.objects[0].id,after:'Trần nhôm',reason:'Chống ẩm',cost:5e6,days:2});ok(r.result.code===200&&r.state.decisions.length===1,'Trình thay đổi tạo quyết định chờ');
 ok(ui.api('proposeChange','WT0607',{obj:r.state.objects[0].id,after:'X',reason:'Y'}).result.code===409,'Đang có đề xuất chưa xong → 409');
+// 11b. Sổ thay đổi theo khu vực, việc chờ
+as('nt@2nt.vn');r=ui.api('logSave','WT0607',{floor:'06',area:'Hành lang',trade:'Trần',content:'Bổ sung trần hành lang D6–D14',status:'Đã xác nhận'});
+ok(r.result.code===200&&r.state.log.length===1&&r.state.log[0].status==='Đề xuất'&&r.state.log[0].costImpact==='Ẩn theo quyền','Nhà thầu ghi đề xuất: trạng thái ép về Đề xuất, không thấy chi phí');
+const lid=r.state.log[0].id;ok(ui.api('logSave','WT0607',{id:lid,status:'Đã xác nhận'}).result.code===403,'Nhà thầu tự xác nhận → 403');
+as('duy@vi-du.vn');r=ui.api('logSave','WT0607',{id:lid,status:'Đã xác nhận',boq:'B.03.12',costImpact:'Tăng'});
+ok(r.result.code===200&&r.state.log[0].confirmedBy==='Duy'&&r.state.log[0].boq==='B.03.12','QLDA xác nhận, tự ghi người xác nhận, gắn BOQ');
+ok(ui.api('logSave','WT0607',{content:'x',obj:'khong-co'}).result.code===422,'Gắn hạng mục không tồn tại → 422');
+r=ui.api('todoSave','WT0607',{task:'2NT trả lời MEP sau khi chốt trần',owner:'2NT',due:'01/01/2020'});ok(r.result.code===200&&vm.runInContext('todoLate',data)(r.state,r.state.todo[0]),'Thêm việc chờ, quá hạn được nhận ra');
+as('nt@2nt.vn');ok(ui.api('todoSave','WT0607',{task:'x'}).result.code===403,'Nhà thầu không sửa việc chờ');
+ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r.join('|')).includes('Sổ thay đổi '+lid)),'Ghi bền vào tab SoThayDoi và nhật ký băm');
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

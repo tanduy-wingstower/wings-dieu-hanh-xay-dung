@@ -243,3 +243,51 @@ function proposeChange(S,a,actor){
   return{code:200,id:crId};
 }
 LOGIC_FUNCS.push(nextCode,addObject,proposeChange);
+
+/* ---------- Sổ thay đổi theo tầng/khu vực (dữ liệu thật từ mail, biên bản họp) ----------
+   Mỗi dòng ghi theo khu vực; ô boq/obj để trống được, gắn mã BOQ hoặc hạng mục khi có. */
+var LOG_FIELDS=['date','floor','area','trade','content','source','status','confirmedBy','confirmedAt','ref','mep','costImpact','note','boq','obj','supersededBy','mailUrl'];
+var LOG_STATUS=['Đề xuất','Chờ thông tin','Chờ xác nhận','Đang đề xuất','Đã xác nhận','Ghi nhận','Đã cập nhật bản vẽ','Đã chốt','Thay thế','Từ chối'];
+var TODO_FIELDS=['task','owner','since','due','related','status','note'];
+function hasRole(u,list){return!!u&&(u.roles||[u.role]).some(function(x){return list.indexOf(x)>=0;});}
+function logDone(r){return /Đã xác nhận|Ghi nhận|Đã cập nhật|Đã chốt|Thay thế|Từ chối/.test(String(r.status||''))&&!/\(.*chờ/.test(String(r.status||''));}
+function logSummary(S){var L=S.log||[];return{total:L.length,done:L.filter(logDone).length,open:L.filter(function(r){return!logDone(r);}).length,
+  mep:L.filter(function(r){return!logDone(r)&&/^(Có|Chờ)/.test(String(r.mep||''));}).length,unlinked:L.filter(function(r){return!r.boq&&!r.obj&&!/Thay thế/.test(String(r.status));}).length};}
+function logSave(S,a,u,actor){
+  S.log=S.log||[];a=a||{};
+  var mgr=hasRole(u,['cdt','qlda','admin']);
+  if(!mgr&&!hasRole(u,['nt','tk']))return{code:403,msg:'Vai trò này chỉ xem sổ thay đổi.'};
+  var row=a.id?S.log.filter(function(r){return r.id===a.id;})[0]:null;
+  if(a.id&&!row)return{code:404,msg:'Không tìm thấy '+a.id+'.'};
+  if(row&&!mgr)return{code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA sửa dòng đã ghi. Nhà thầu ghi đề xuất mới.'};
+  if(a.obj&&!S.objects.some(function(o){return o.id===a.obj;}))return{code:422,msg:'Hạng mục gắn kèm không tồn tại.'};
+  if(a.status&&LOG_STATUS.indexOf(a.status)<0&&!/^Đã xác nhận/.test(a.status))return{code:422,msg:'Trạng thái không hợp lệ.'};
+  var today=S.asOf.slice(0,10),before=row?row.status:'';
+  if(!row){
+    if(!String(a.content||'').trim())return{code:422,msg:'Cần nội dung thay đổi.',fields:['content']};
+    var n=S.log.reduce(function(m,r){var k=Number(String(r.id).replace(/\D/g,''))||0;return Math.max(m,k);},0)+1;
+    row={id:'TD'+String(n).padStart(2,'0')};LOG_FIELDS.forEach(function(k){row[k]='';});row.date=today;S.log.push(row);
+    if(!mgr)a.status='Đề xuất';
+  }
+  LOG_FIELDS.forEach(function(k){if(a[k]!=null)row[k]=String(a[k]);});
+  if(!row.status)row.status='Đề xuất';
+  if(/^Đã xác nhận/.test(row.status)&&before!==row.status&&!a.confirmedBy){row.confirmedBy=u.name||u.email;row.confirmedAt=today;}
+  audit(S,row.obj||'',actor,'Sửa đổi',(before?'Sổ thay đổi '+row.id+': '+before+' → '+row.status:'Ghi '+row.id+' ('+row.status+')')+' · '+String(row.content).slice(0,80)+(row.boq?' · BOQ '+row.boq:''));
+  return{code:200,id:row.id,msg:'Đã ghi '+row.id+'.'};
+}
+function todoSave(S,a,u,actor){
+  S.todo=S.todo||[];a=a||{};
+  if(!hasRole(u,['cdt','qlda','admin','gs']))return{code:403,msg:'Chỉ Chủ đầu tư, Ban QLDA hoặc Giám sát cập nhật việc chờ.'};
+  var row=a.id?S.todo.filter(function(r){return r.id===a.id;})[0]:null;
+  if(a.id&&!row)return{code:404,msg:'Không tìm thấy '+a.id+'.'};
+  if(!row){if(!String(a.task||'').trim())return{code:422,msg:'Cần nội dung việc.'};
+    var n=S.todo.reduce(function(m,r){return Math.max(m,Number(String(r.id).replace(/\D/g,''))||0);},0)+1;
+    row={id:'VC'+String(n).padStart(2,'0')};TODO_FIELDS.forEach(function(k){row[k]='';});row.since=S.asOf.slice(0,10);row.status='Mở';S.todo.push(row);}
+  TODO_FIELDS.forEach(function(k){if(a[k]!=null)row[k]=String(a[k]);});
+  audit(S,'',actor,'Sửa đổi','Việc chờ '+row.id+' · '+row.status+' · '+String(row.task).slice(0,80));
+  return{code:200,id:row.id,msg:'Đã ghi '+row.id+'.'};
+}
+function todoLate(S,r){if(/Đóng|Xong/.test(String(r.status)))return false;var m=String(r.due||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/),n=String(S.asOf).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m||!n)return false;
+  return new Date(+m[3],+m[2]-1,+m[1])<new Date(+n[3],+n[2]-1,+n[1]);}
+LOGIC_FUNCS.push(hasRole,logDone,logSummary,logSave,todoSave,todoLate);
+LOGIC_CONSTS.LOG_FIELDS=LOG_FIELDS;LOGIC_CONSTS.LOG_STATUS=LOG_STATUS;LOGIC_CONSTS.TODO_FIELDS=TODO_FIELDS;

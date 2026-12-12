@@ -9,11 +9,17 @@ const mock=`
 (function(){
 const USERS={cdt:{email:'cdt@vi-du.vn',name:'Lãnh đạo CĐT',role:'cdt',scope:'',isAdmin:true},qlda:{email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',scope:'',isAdmin:false},
  gs:{email:'gs@vi-du.vn',name:'Giám sát',role:'gs',scope:'',isAdmin:false},nt:{email:'2nt-me@vi-du.vn',name:'2NT · đội cơ điện',role:'nt',scope:'Cơ điện',isAdmin:false},mh:{email:'mh@vi-du.vn',name:'Mua hàng',role:'mh',scope:'',isAdmin:false}};
-const KEY='wings-preview-v1';
+const KEY='wings-preview-v2';
 function seed(){const S=SEED();S.boqUnlinked=[{code:'BOQ-0412',name:'Len chân tường gỗ'}];S.files=[];S.project.ganttStart='01/12/2026';
   S.cost=S.cost.map(c=>({code:c.code,name:c.name,base:c.base*1e6,adj:c.adj*1e6,pending:c.pending*1e6,committed:c.committed*1e6,accepted:c.accepted*1e6,paid:c.paid*1e6}));
   const E={project:{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:false,phaseCurrent:8,ganttStart:''},
-   asOf:'12/12/2026 16:00',lastUpdate:'',baseline:'',forecast:{date:'',lateDays:null,source:'Chưa có dự báo'},weightsLocked:false,objects:[],changes:[],decisions:[],po:{},defects:{},costEvents:[],cost:[],gantt:[],boqUnlinked:[],audit:[],files:[]};
+   asOf:'12/12/2026 16:00',lastUpdate:'',baseline:'',forecast:{date:'',lateDays:null,source:'Chưa có dự báo'},weightsLocked:false,objects:[],changes:[],decisions:[],po:{},defects:{},costEvents:[],cost:[],gantt:[],boqUnlinked:[],audit:[],files:[],
+   log:[{id:'TD02',date:'20/11/2026',floor:'06+07',area:'Sảnh',trade:'Sàn',content:'Kết hợp vinyl + thảm',source:'Họp 20/11',status:'Thay thế',supersededBy:'TD19',ref:'Recap 20/11',mep:'Không',costImpact:'Chưa rõ',note:'',boq:'',obj:'',confirmedBy:'',confirmedAt:'',mailUrl:''},
+    {id:'TD19',date:'07/12/2026',floor:'06',area:'Lobby',trade:'Trần, sàn',content:'Trần trang trí nhỏ gọn, sàn chỉ vinyl, backdrop gỗ đậm hơn',source:'Họp phản hồi 3D 07/12',status:'Đã xác nhận',confirmedBy:'Wings (Duy)',confirmedAt:'08/12/2026',ref:'Recap 07/12',mep:'Có (đèn LED)',costImpact:'Chưa rõ',note:'',boq:'',obj:'',supersededBy:'',mailUrl:''},
+    {id:'TD25',date:'11/12/2026',floor:'06',area:'Hành lang D6–D14',trade:'Trần',content:'Bổ sung trần thạch cao hành lang từ cửa D6 đến D14',source:'Thực tế công trường',status:'Đã xác nhận',confirmedBy:'Wings (Duy)',confirmedAt:'11/12/2026',ref:'Mail 11/12',mep:'Có (đèn, PCCC, miệng gió)',costImpact:'Có (khối lượng thêm)',note:'',boq:'',obj:'',supersededBy:'',mailUrl:''},
+    {id:'TD26',date:'11/12/2026',floor:'06+07',area:'Lobby, phòng họp',trade:'Thiết kế 3D',content:'Bản 3D RV11 và đề xuất duyệt mẫu vật liệu lần 2',source:'2NT',status:'Chờ xác nhận',confirmedBy:'',confirmedAt:'',ref:'RV11',mep:'Có thể',costImpact:'Chưa rõ',note:'',boq:'',obj:'',supersededBy:'',mailUrl:''}],
+   todo:[{id:'VC01',task:'Duyệt 3D RV11',owner:'Wings',since:'11/12/2026',due:'',related:'TD26',status:'Mở',note:''},{id:'VC06',task:'Chốt tủ làm đá / tủ mát pantry T7',owner:'Wings (anh Hậu)',since:'08/12/2026',due:'09/12/2026',related:'TD20',status:'Mở',note:''}],
+   contract:[{key:'Giá trị trọn gói (gồm VAT 8%)',value:'3217648886',ref:'Mail Wings 03/12',date:'03/12/2026',note:''},{key:'Mốc bàn giao',value:'24/01/2027',ref:'Tiến độ RV01',date:'04/12/2026',note:''}]};
   return{DEMO:S,WT0607:E};}
 let DB;try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!DB)DB=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
@@ -23,7 +29,8 @@ function viewFor(S,u){const V=clone(S);V.objects=V.objects.filter(o=>canSee(u,o)
   V.changes=V.changes.filter(c=>ids[c.obj]);V.decisions=u.role==='nt'?[]:V.decisions.filter(d=>ids[d.obj]);
   Object.keys(V.po).forEach(k=>{if(!ids[V.po[k].obj])delete V.po[k];});Object.keys(V.defects).forEach(k=>{if(!ids[V.defects[k].obj])delete V.defects[k];});
   V.audit=V.audit.filter(a=>ids[a.obj]);V.files=V.files.filter(f=>ids[f.obj]);
-  if(!canSeePrice(u)){V.changes.forEach(c=>{c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];}return V;}
+  V.log=(V.log||[]).filter(r=>!r.obj||ids[r.obj]);
+  if(!canSeePrice(u)){V.changes.forEach(c=>{c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];V.contract=[];V.log.forEach(r=>{r.costImpact='Ẩn theo quyền';});}return V;}
 const SERVER={
  bootstrap(pid){const u=user();pid=pid||'DEMO';return{code:200,user:u,projects:[{id:'WT0607',name:'Fit-out tầng 06–07',isDemo:false},{id:'DEMO',name:'Gói hoàn thiện (dữ liệu minh họa)',isDemo:true}],pid,state:viewFor(DB[pid],u)};},
  api(action,pid,a){const u=user(),S=DB[pid],actor=u.name+' ('+ROLES[u.role]+')';let r;
@@ -41,6 +48,8 @@ const SERVER={
      S.files.push({id:'F'+Date.now(),obj:a.obj,kind:a.kind,name:a.name,url:'#',sha256:'(bản xem thử · máy chủ thật tính SHA-256)',size:Math.round(a.b64.length*0.75),mime:a.mime,uploadedBy:u.email,uploadedAt:S.asOf,verifyStatus:'Chờ kiểm'});
      audit(S,a.obj,actor,'Bằng chứng','Tải tệp '+a.name+' · chờ kiểm');r={code:200,msg:'Đã tải tệp (bản xem thử không lưu tệp thật). Trạng thái: chờ kiểm.'};break;}
    case 'verify':{if(!['gs','qlda','cdt'].includes(u.role)){r={code:403,msg:'Chỉ Giám sát hoặc Ban QLDA xác minh hồ sơ.'};break;}const f=S.files.find(x=>x.id===a.id);if(!f){r={code:404,msg:'Không tìm thấy tệp.'};break;}f.verifyStatus='Đã xác minh';f.verifiedBy=u.email;audit(S,f.obj,actor,'Bằng chứng','Đã xác minh tệp '+f.name);r={code:200,msg:'Đã xác minh.'};break;}
+   case 'logSave':r=logSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'todoSave':r=todoSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;
    case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}DB.DEMO=seed().DEMO;r={code:200,msg:'Đã nạp lại dữ liệu minh họa.'};break;
    default:r={code:400,msg:'Thao tác không hợp lệ.'};}

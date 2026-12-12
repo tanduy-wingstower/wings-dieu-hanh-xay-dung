@@ -13,7 +13,7 @@ const bar=(a,p)=>'<b>'+h(fmtPct(a))+'</b> / '+h(fmtPct(p))+'<label class="track"
 const objOf=id=>S.objects.find(o=>o.id===id);
 const nameCell=(o,sub)=>'<td><button class="name">'+h(o.name)+' ↗</button><br><small>'+h(sub||o.code+' · '+o.area)+'</small></td>';
 const statusCls=s=>/Chờ|bổ sung|phát hành|Đang trình/.test(s)?'warn':/Từ chối/.test(s)?'grey':'';
-const has=(...r)=>U&&r.includes(U.role)||(U&&U.isAdmin&&r.includes('admin'));
+const has=(...r)=>!!U&&((U.roles||[U.role]).some(x=>r.includes(x))||(U.isAdmin&&r.includes('admin')));
 const showPrice=()=>canSeePrice(U);
 const lastEdit=o=>{const cs=S.changes.filter(c=>c.obj===o.id).sort((a,b)=>dt(b.at)-dt(a.at));return cs[0]?cs[0].at:'—';};
 const msg=(r,okText)=>r&&r.code===200?'<p class="msg ok">'+h(r.msg||okText||'Đã ghi.')+'</p>':'<p class="msg err">'+h(r&&r.code?r.code+' · ':'')+h(r&&r.msg||'Không ghi được.')+'</p>';

@@ -24,7 +24,7 @@ as('la@ngoai.vn');ok(ui.doGet().name==='Denied','Email không có trong ThanhVie
 // 4. Thêm thành viên vào Sheet
 const tv=g.__sheets.ThanhVien;const hd=tv.rows[0];const add=(o)=>tv.rows.push(hd.map(k=>o[k]??''));
 add({email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',active:'TRUE'});add({email:'nt@2nt.vn',name:'2NT Cơ điện',role:'nt',scope:'Cơ điện',active:'TRUE'});
-add({email:'gs@vi-du.vn',name:'Giám sát',role:'gs',active:'TRUE'});add({email:'nghi@2nt.vn',name:'Đã nghỉ',role:'nt',active:'FALSE'});
+add({email:'gs@vi-du.vn',name:'Giám sát',role:'gs',active:'TRUE'});add({email:'duy@vi-du.vn',name:'Duy',role:'qlda+gs',active:'TRUE'});add({email:'nghi@2nt.vn',name:'Đã nghỉ',role:'nt',active:'FALSE'});
 as('nghi@2nt.vn');ok(ui.doGet().name==='Denied','Thành viên active=FALSE bị từ chối');
 // 5. Nạp DEMO
 as('owner@vi-du.vn');let r=ui.api('seedDemo','DEMO',{});if(r.code!==200)console.log(JSON.stringify(r).slice(0,300));ok(r.code===200&&r.state.objects.length===5,'Nạp dữ liệu minh họa');
@@ -44,7 +44,7 @@ r=ui.api('receive','DEMO',{poId:'PO03',qty:20,pass:15,fail:5});ok(vm.runInContex
 // 9. Lỗi PL04
 as('nt@2nt.vn');ok(ui.api('defect','DEMO',{id:'PL04',step:'close'}).result.code===403,'Nhà thầu tự đóng lỗi → 403');
 ok(ui.api('defect','DEMO',{id:'PL04',step:'photo'}).result.code===200,'Nhà thầu ghi ảnh sau sửa');
-as('gs@vi-du.vn');ui.api('defect','DEMO',{id:'PL04',step:'recheck'});r=ui.api('defect','DEMO',{id:'PL04',step:'close'});ok(r.result.code===200&&r.state.defects.PL04.status==='Đã đóng','Giám sát kiểm lại và đóng lỗi');
+as('duy@vi-du.vn');ok(ui.bootstrap('DEMO').user.roleName==='Ban QLDA + Giám sát / QA','Một người hai vai trò QLDA + Giám sát');ui.api('defect','DEMO',{id:'PL04',step:'recheck'});r=ui.api('defect','DEMO',{id:'PL04',step:'close'});ok(r.result.code===200&&r.state.defects.PL04.status==='Đã đóng','Giám sát kiểm lại và đóng lỗi');
 // 10. Tệp: tải, tải về, xác minh, phát hiện tráo
 as('nt@2nt.vn');const b64=Buffer.from('anh-sau-sua').toString('base64');
 r=ui.api('upload','DEMO',{obj:'o4',name:'anh.jpg',mime:'image/jpeg',kind:'Ảnh hiện trường',b64});ok(r.result.code===200&&r.state.files.length===1,'Nhà thầu tải ảnh cho WT04');

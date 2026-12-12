@@ -40,7 +40,9 @@ function currentUser_(){
   }
   var r=rows.filter(function(x){return String(x.email).toLowerCase()===email&&String(x.active).toUpperCase()!=='FALSE';})[0];
   if(!r)return{ok:false,email:email};
-  return{ok:true,email:email,name:r.name||email,role:r.role||'qlda',scope:r.scope||'',isAdmin:r.role==='cdt'||r.role==='admin'};
+  // Cột role có thể ghi nhiều vai trò, ví dụ "qlda+gs": vai trò đầu là vai trò chính (quyền xem, duyệt…), các vai trò sau cộng thêm quyền riêng.
+  var roles=String(r.role||'qlda').split(/[+,;\s]+/).filter(String);
+  return{ok:true,email:email,name:r.name||email,role:roles[0],roles:roles,scope:r.scope||'',isAdmin:roles.indexOf('cdt')>=0||roles.indexOf('admin')>=0};
 }
 
 /* ---------- bảng ---------- */
@@ -156,7 +158,7 @@ function bootstrap(pid){
   var projects=readTable_('DuAn').map(function(p){return{id:p.id,name:p.name,isDemo:bool_(p.isDemo)};});
   pid=pid||(projects.filter(function(p){return !p.isDemo;})[0]||projects[0]||{}).id;
   var S=loadState_(pid);
-  return{code:200,user:{email:u.email,name:u.name,role:u.role,scope:u.scope,isAdmin:u.isAdmin,roleName:ROLES[u.role]||u.role},projects:projects,pid:pid,state:viewFor_(S,u)};
+  return{code:200,user:{email:u.email,name:u.name,role:u.role,roles:u.roles,scope:u.scope,isAdmin:u.isAdmin,roleName:u.roles.map(function(x){return ROLES[x]||x;}).join(' + ')},projects:projects,pid:pid,state:viewFor_(S,u)};
 }
 
 /* ---------- ghi: mọi thao tác chạy trong khóa, kiểm quyền ở máy chủ ---------- */
@@ -174,7 +176,7 @@ function api(action,pid,args){
       case 'resolve':r=resolve(S,args.decId,{outcome:args.outcome,optionId:args.optionId,reason:args.reason,expectedVersion:args.expectedVersion,actor:actor,role:u.role});tables=['QuyetDinh','ThayDoi','PhienBan'];break;
       case 'issue':if(!canIssue(u)){r={code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA được phát hành.'};break;}r=issue(S,args.crId,actor);tables=['ThayDoi','PhienBan','DoiTuong','PhatSinh'];break;
       case 'receive':if(['qlda','mh','cdt','admin'].indexOf(u.role)<0){r={code:403,msg:'Chỉ Mua hàng hoặc Ban QLDA ghi nhận giao hàng.'};break;}if(!S.po[args.poId]||!objOk(S.po[args.poId].obj)){r={code:404,msg:'Không tìm thấy đơn hàng.'};break;}r=receive(S,args.poId,args,actor);tables=['NhanHang'];break;
-      case 'defect':var d=S.defects[args.id];if(!d||!objOk(d.obj)){r={code:404,msg:'Không tìm thấy phiếu lỗi.'};break;}r=defectStep(S,args.id,args.step,u.role==='admin'?'qlda':u.role,actor);tables=['Loi','DoiTuong'];break;
+      case 'defect':var d=S.defects[args.id];if(!d||!objOk(d.obj)){r={code:404,msg:'Không tìm thấy phiếu lỗi.'};break;}var need=args.step==='photo'?['nt','qlda']:['gs'];var dr=u.roles.filter(function(x){return need.indexOf(x)>=0;})[0]||(u.role==='admin'?'qlda':u.role);r=defectStep(S,args.id,args.step,dr,actor);tables=['Loi','DoiTuong'];break;
       case 'saveWeights':if(['qlda','cdt','admin'].indexOf(u.role)<0){r={code:403,msg:'Chỉ Ban QLDA hoặc Chủ đầu tư đổi trọng số.'};break;}
         (args.weights||[]).forEach(function(x){var o=S.objects.filter(function(y){return y.id===x.id;})[0];if(o)o.w=x.w===''||x.w==null?null:Number(x.w);});
         r=lockWeights(S);if(r.ok){r.code=200;audit(S,'',actor,'Sửa đổi','Khóa trọng số: '+S.objects.map(function(o){return o.code+' '+o.w+'%';}).join(', '));tables=['DoiTuong','DuAn'];}else r.code=422;break;
@@ -208,7 +210,7 @@ function upload_(S,pid,u,a,actor){
   return{code:200,msg:'Đã tải tệp. Trạng thái: chờ kiểm.'};
 }
 function verify_(S,pid,u,a,actor){
-  if(['gs','qlda','cdt','admin'].indexOf(u.role)<0)return{code:403,msg:'Chỉ Giám sát hoặc Ban QLDA xác minh hồ sơ.'};
+  if(!u.roles.some(function(x){return['gs','qlda','cdt','admin'].indexOf(x)>=0;}))return{code:403,msg:'Chỉ Giám sát hoặc Ban QLDA xác minh hồ sơ.'};
   var sh=sheet_('TepHoSo'),v=sh.getDataRange().getValues(),hd=v[0],iId=hd.indexOf('id');
   for(var i=1;i<v.length;i++){if(String(v[i][iId])===String(a.id)&&String(v[i][hd.indexOf('projectId')])===String(pid)){
     var f=DriveApp.getFileById(v[i][hd.indexOf('driveId')]),sha=sha256Hex_(f.getBlob().getBytes());

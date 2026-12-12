@@ -192,6 +192,7 @@ function api(action,pid,args){
       case 'addObject':if(['qlda','cdt','admin'].indexOf(u.role)<0){r={code:403,msg:'Chỉ Ban QLDA thêm hạng mục.'};break;}r=addObject(S,args,actor);tables=['DoiTuong','PhienBan','DuAn'];break;
       case 'proposeChange':if(['qlda','tk','nt','cdt','admin'].indexOf(u.role)<0||!objOk(args.obj)){r={code:403,msg:'Không có quyền trình thay đổi cho hạng mục này.'};break;}r=proposeChange(S,args,actor);tables=['ThayDoi','QuyetDinh','PhuongAn','PhienBan'];break;
       case 'logSave':r=logSave(S,args,u,actor);tables=['SoThayDoi'];break;
+      case 'stageAccept':r=stageAccept(S,args,u,actor);tables=['TienDo'];break;
       case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
       case 'upload':r=upload_(S,pid,u,args,actor);break;
       case 'verify':r=verify_(S,pid,u,args,actor);break;

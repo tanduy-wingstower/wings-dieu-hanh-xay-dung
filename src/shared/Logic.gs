@@ -160,11 +160,12 @@ function costCalc(a){var cur=a.base+a.approvedAdj.reduce(function(x,y){return x+
 function unreviewedCells(S){var out=[];FLOORS.forEach(function(f){TRADES.forEach(function(t){var k=f+'|'+t;if(!NA[k]&&(UNREVIEWED[f]||UNREVIEWED[k])&&!S.objects.some(function(o){return o.floor===f&&o.trade===t;}))out.push(f+' × '+t);});});return out;}
 function cellStatus(S,f,t){var k=f+'|'+t;if(NA[k])return['c-na','Không áp dụng · đã xác nhận'];
   var xs=S.objects.filter(function(o){return o.floor===f&&o.trade===t;});
+  if(!xs.length&&S.project&&S.project.isDemo===false)return['c-na','Không có hạng mục BOQ'];
   if(!xs.length)return(UNREVIEWED[f]||UNREVIEWED[k])?['c-unrev','Chưa rà soát']:['c-grey','Chưa đến hạn'];
   var o=xs[0],df=defectsOf(S,o.id).some(function(k2){return S.defects[k2].status!=='Đã đóng';});
   if(df||o.orderWarn&&/thiếu/i.test(o.order))return['c-red','Trễ / lỗi'];
   if(S.decisions.some(function(d){return d.obj===o.id&&d.status==='Chờ quyết định';}))return['c-orange','Chờ quyết định'];
-  if(!xs.some(function(x){return Number(x.act)>0;}))return['c-grey','Chưa bắt đầu'];
+  if(!xs.some(function(x){return Number(x.act)>0;}))return['c-grey','Chưa bắt đầu · '+xs.length+' hạng mục'];
   if(o.act<100)return['c-yellow','Đang làm'];
   return o.docsWarn?['c-orange','Chờ hồ sơ']:['c-green','Hoàn tất đủ hồ sơ'];}
 function alerts(S){var A=[];
@@ -349,3 +350,19 @@ function realAlerts(S){var A=[],now=dmy(S.asOf),sc=schedStatus(S);
   costRisk(S).forEach(function(r){A.push({rule:'Có thể phát sinh chi phí',target:r.id,sev:'Thấp',text:String(r.content).slice(0,140)+' · '+r.costImpact,owner:'QS'});});
   return A;}
 LOGIC_FUNCS.push(stagesOf,stageList,realAlerts);
+
+/* Ghi nghiệm thu một giai đoạn: lưu ngày bắt đầu và ngày nghiệm thu thực tế (đổi sang số ngày tính từ ganttStart) vào TienDo, ghi nhật ký kèm số biên bản. */
+function stageAccept(S,a,u,actor){
+  a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']))return{code:403,msg:'Chỉ Giám sát, Ban QLDA hoặc Chủ đầu tư ghi nghiệm thu giai đoạn.'};
+  var g=(S.gantt||[]).filter(function(x){return x.id===a.id&&x.id!=='TONG';})[0];if(!g)return{code:404,msg:'Không tìm thấy giai đoạn.'};
+  var st=dmy(S.project&&S.project.ganttStart);if(!st)return{code:422,msg:'Dự án chưa có ngày bắt đầu lịch (ganttStart).'};
+  if(a.clear){if(!hasRole(u,['cdt','admin']))return{code:403,msg:'Chỉ Chủ đầu tư được xóa ghi nhận nghiệm thu.'};
+    g.a=null;audit(S,'',actor,'Nghiệm thu','Xóa ghi nhận nghiệm thu '+g.name+(a.note?' · '+a.note:''));return{code:200,msg:'Đã xóa ghi nhận nghiệm thu '+g.id+'.'};}
+  var e=dmy(a.end),b=dmy(a.start)||null;if(!e)return{code:422,msg:'Nhập ngày nghiệm thu dạng dd/mm/yyyy.'};
+  if(!String(a.note||'').trim())return{code:422,msg:'Nhập số biên bản hoặc ghi chú nghiệm thu.'};
+  var day=function(d){return Math.round((d-st)/864e5)+1;},de=day(e),db=b?day(b):(g.c?g.c[0]:de);
+  if(db>de)return{code:422,msg:'Ngày bắt đầu sau ngày nghiệm thu.'};
+  var now=dmy(S.asOf);if(now&&e>now)return{code:422,msg:'Ngày nghiệm thu không được sau hôm nay.'};
+  g.a=[db,de];audit(S,'',actor,'Nghiệm thu','Nghiệm thu '+g.name+' ngày '+a.end+' · '+String(a.note).slice(0,200));
+  return{code:200,msg:'Đã ghi nghiệm thu '+g.id+' ngày '+a.end+'.'};}
+LOGIC_FUNCS.push(stageAccept);

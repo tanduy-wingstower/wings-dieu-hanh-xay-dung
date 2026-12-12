@@ -26,4 +26,11 @@ if(r2!==res.length)fail++;
  S.project.isDemo=false;S.objects=[];S.po={};S.defects={};S.decisions=[];S.log.push({id:'TD27',status:'Đề xuất',date:'01/12/2026',content:'Đổi đèn',mep:'Có'});
  const A=ctx.alerts(S),rs=A.map(a=>a.rule+':'+a.target);
  chk(rs.includes('Việc chờ quá hạn:VC06')&&rs.includes('Quá lịch chưa có biên bản:NT01')&&rs.includes('Wings chưa trả lời quá 3 ngày:TD27')&&rs.includes('Ảnh hưởng MEP chưa chốt:TD27')&&!rs.some(r=>/Khu vực chưa rà/.test(r)),'Cảnh báo thật: quá hạn, quá lịch, chờ Wings, MEP; không còn cảnh báo ô ma trận minh họa ('+A.length+')');}
+{const S={asOf:'12/12/2026 10:00',project:{ganttStart:'02/11/2026'},gantt:[{id:'TONG',c:[1,84]},{id:'NT01',name:'GĐ1',c:[32,34]}],audit:[]};
+ const chk=(c,m)=>{console.log((c?'ĐẠT ':'LỖI ')+m);if(!c)fail++;};
+ const r0=ctx.stageAccept(S,{id:'NT01',end:'05/12/2026',note:'BB01'},{roles:['nt']},'x'),r1=ctx.stageAccept(S,{id:'NT01',end:'05/12/2026'},{roles:['gs']},'x'),r2=ctx.stageAccept(S,{id:'NT01',end:'20/12/2026',note:'a'},{roles:['gs']},'x');
+ const r3=ctx.stageAccept(S,{id:'NT01',end:'05/12/2026',note:'BB-NT01'},{roles:['gs']},'GS');
+ chk(r0.code===403&&r1.code===422&&r2.code===422&&r3.code===200&&S.gantt[1].a.join()==='32,34'&&ctx.schedStatus(S).done===1&&S.audit.length===1,'Ghi nghiệm thu giai đoạn: nhà thầu bị chặn, thiếu biên bản/ngày tương lai bị chặn, giám sát ghi được (ngày 32→34), lịch tính 1 giai đoạn đã xong');
+ const r4=ctx.stageAccept(S,{id:'NT01',clear:1},{roles:['gs']},'x'),r5=ctx.stageAccept(S,{id:'NT01',clear:1},{roles:['cdt']},'x');
+ chk(r4.code===403&&r5.code===200&&S.gantt[1].a===null,'Chỉ chủ đầu tư xóa được ghi nhận nghiệm thu');}
 process.exit(fail?1:0);

@@ -49,6 +49,7 @@ const SERVER={
      audit(S,a.obj,actor,'Bằng chứng','Tải tệp '+a.name+' · chờ kiểm');r={code:200,msg:'Đã tải tệp (bản xem thử không lưu tệp thật). Trạng thái: chờ kiểm.'};break;}
    case 'verify':{if(!['gs','qlda','cdt'].includes(u.role)){r={code:403,msg:'Chỉ Giám sát hoặc Ban QLDA xác minh hồ sơ.'};break;}const f=S.files.find(x=>x.id===a.id);if(!f){r={code:404,msg:'Không tìm thấy tệp.'};break;}f.verifyStatus='Đã xác minh';f.verifiedBy=u.email;audit(S,f.obj,actor,'Bằng chứng','Đã xác minh tệp '+f.name);r={code:200,msg:'Đã xác minh.'};break;}
    case 'logSave':r=logSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'stageAccept':r=stageAccept(S,a,{...u,roles:[u.role]},actor);break;
    case 'todoSave':r=todoSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;
    case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}DB.DEMO=seed().DEMO;r={code:200,msg:'Đã nạp lại dữ liệu minh họa.'};break;

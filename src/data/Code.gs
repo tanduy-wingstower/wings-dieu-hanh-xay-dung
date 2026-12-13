@@ -41,7 +41,13 @@ var NUM={act:1,plan:1,w:1,orderWarn:1,docsWarn:1,cost:1,days:1,urgent:1,rank:1,v
 
 /* ---------- người dùng ---------- */
 /* Tăng tốc: mỗi lần gọi chỉ mở Sheet một lần, mỗi tab chỉ đọc một lần; ghi vào tab nào thì xóa bản nhớ của tab đó. */
-var _SS=null,_SH={},_RAW={};
+var _SS=null,_SH={},_RAW={},_PRE=false;
+/* Đọc tất cả các tab trong MỘT lần gọi (Sheets API, dịch vụ nâng cao "Sheets"): mỗi lần đọc riêng một tab mất ~0,25 giây. */
+function preload_(){_PRE=true;if(typeof Sheets==='undefined')return;
+  try{var ss=db_(),names=Object.keys(TABLES).filter(function(n){return _SH[n]&&!_RAW[n];});if(!names.length)return;
+    var r=Sheets.Spreadsheets.Values.batchGet(DB_ID,{ranges:names.map(function(n){return "'"+n+"'";}),valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'FORMATTED_STRING'});
+    (r.valueRanges||[]).forEach(function(vr,i){var v=vr.values||[];var w=v.length?v[0].length:0;_RAW[names[i]]=v.map(function(row){row=row.slice();while(row.length<w)row.push('');return row;});});
+  }catch(e){}}
 function db_(){if(!_SS){_SS=SpreadsheetApp.openById(DB_ID);_SS.getSheets().forEach(function(x){_SH[x.getName()]=x;});}return _SS;}
 function dirty_(n){if(n)delete _RAW[n];else _RAW={};}
 function currentUser_(){
@@ -86,7 +92,7 @@ function ensureSetup_(){
 }
 function sheet_(n){var ss=db_();if(!_SH[n]){var x=ss.getSheetByName(n);if(!x)return null;_SH[n]=x;}return _SH[n];}
 function readTable_(n){
-  var v=_RAW[n];if(!v){var sh=sheet_(n);if(!sh)return[];v=_RAW[n]=sh.getDataRange().getValues();}if(v.length<2)return[];
+  if(!_RAW[n]&&!_PRE)preload_();var v=_RAW[n];if(!v){var sh=sheet_(n);if(!sh)return[];v=_RAW[n]=sh.getDataRange().getValues();}if(v.length<2)return[];
   var hd=v[0];return v.slice(1).filter(function(r){return r.join('')!=='';}).map(function(r){var o={};hd.forEach(function(k,i){var x=r[i];if(x instanceof Date)x=Utilities.formatDate(x,TZ,'dd/MM/yyyy HH:mm');o[k]=NUM[k]&&x!==''&&x!==null?Number(x):x;});return o;});
 }
 function appendRows_(n,objs){if(!objs.length)return;dirty_(n);var hd=TABLES[n];sheet_(n).getRange(sheet_(n).getLastRow()+1,1,objs.length,hd.length).setNumberFormat('@').setValues(objs.map(function(o){return hd.map(function(k){return o[k]==null?'':o[k];});}));}

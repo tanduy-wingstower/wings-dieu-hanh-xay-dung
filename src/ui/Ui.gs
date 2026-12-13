@@ -19,7 +19,7 @@ function doGet(){
   if(b.code!==200){
     var t=tpl_('Denied');t.email=b.email||'';t.reason=b.code===401&&b.email?'':b.msg;
     return t.evaluate().setTitle('Wings Tower · Không có quyền').addMetaTag('viewport','width=device-width,initial-scale=1');}
-  var t2=tpl_('Index');t2.logic=logicSource();t2.boot=JSON.stringify(b).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
+  var t2=tpl_('Index');t2.logic=logicSource();t2.boot=JSON.stringify(b).replace(/</g,'\\x3c');
   return t2.evaluate().setTitle('Wings Tower • Điều hành xây dựng').addMetaTag('viewport','width=device-width,initial-scale=1');
 }
 /* Bản gộp một tệp (tools/single.js) đặt HTML trong biến HTML_FILES thay vì tệp .html riêng. */

@@ -3,7 +3,7 @@
    Hàm nghiệp vụ (progress, resolve, canSee, …) được máy chủ nhúng từ Logic.gs nên trình duyệt và máy chủ dùng chung một mã. */
 const $=id=>document.getElementById(id);
 let S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',stage='',lastFocus=null,wBackup=null;
-const views=[['overview','Điều hành'],['dash','Dashboard'],['site','Báo cáo công trường'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['alerts','Cảnh báo'],['matrix','Ma trận'],['tests','Kiểm thử']];
+const views=[['dash','Dashboard'],['overview','Điều hành'],['site','Báo cáo công trường'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['alerts','Cảnh báo'],['matrix','Ma trận'],['tests','Kiểm thử']];
 const labels=['Tổng quan','Sửa đổi','Đang lựa chọn','Đặt hàng','Nghiệm thu & bằng chứng'];
 const titles=['Tiến độ từng hạng mục','Lịch sử điều chỉnh','So sánh phương án','Vật liệu và giao hàng','Đối chiếu hồ sơ'];
 const heads=['Hạng mục|Thi công|Đặt hàng|Nghiệm thu|Sửa gần nhất','Hạng mục|Ngày sửa|Mức độ|Trước → Sau|Tác động|Trạng thái','Hạng mục|Phương án A|Phương án B|Khuyến nghị|Hạn · người duyệt','Hạng mục|Vật liệu hiện hành|Đơn hàng|Đã nhận|Cần tại công trường|Theo dõi','Hạng mục|Thi công|Nghiệm thu|Hồ sơ|Bằng chứng'];

@@ -42,7 +42,18 @@ button.lnk{background:none;border:0;padding:0;text-decoration:underline;cursor:p
 .track i{position:relative}.track.warn i{background:#e08a1e}.track.bad i{background:#c8432b}
 .track.warn s{background:repeating-linear-gradient(135deg,#f0bd7f 0 4px,#f8dcb7 4px 8px)}.track.bad s{background:repeating-linear-gradient(135deg,#eba595 0 4px,#f6cfc5 4px 8px)}
 .hero .track s{background:repeating-linear-gradient(135deg,#5f8796 0 4px,#4f7584 4px 8px)}.hero .track.time i{background:#76d8ce;opacity:.6}
-.pc.ok{color:#0b7a6b}.pc.warn{color:#b86a0a}.pc.bad{color:#b3321c}
+.pc.ok{color:#0b7a6b}
+.phs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ph{all:unset;box-sizing:border-box;width:64px;height:64px;border-radius:8px;overflow:hidden;background:#dfe8ec;cursor:pointer;position:relative;flex:none}
+.phs.big .ph{width:96px;height:96px}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph:focus-visible{outline:3px solid #13ac96}
+.ph.add{border:2px dashed #9fb4bd;background:#f6f9fa;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#2f5562}.ph.add b{font-size:22px;line-height:1}.ph.add small{font-size:11px}.ph.add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.phg+.phg{margin-top:6px}.phg>small{font-weight:600;color:#2f5562}
+.ncw{display:flex;gap:10px;align-items:center}.nth{width:44px;height:44px;border-radius:7px;object-fit:cover;background:#dfe8ec;flex:none}
+#lb{margin:0;width:100%;height:100%;max-width:100%;max-height:100%;background:#071a23;color:#dbe8ec;border-radius:0;display:none;flex-direction:column}#lb[open]{display:flex}#lb::backdrop{background:#071a23}
+.lbtop{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}.lbb{background:#ffffff1a;color:#fff;border:0;border-radius:8px;padding:8px 12px;margin-left:8px;cursor:pointer;font:inherit}
+.lbimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#lbImg{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;transition:transform .15s}#lbImg.zoom{transform:scale(2.5);cursor:zoom-out}
+.lbnav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;background:#0009;color:#fff;border:0;width:44px;height:64px;font-size:34px;border-radius:8px;cursor:pointer}#lbPrev{left:10px}#lbNext{right:10px}.lbnav:disabled{opacity:.2;cursor:default}
+#lbMeta{padding:12px 16px 18px;font-size:14px;line-height:1.5}#lbMeta b{color:#fff}#lbMeta .lnk{color:#76d8ce}.pc.warn{color:#b86a0a}.pc.bad{color:#b3321c}
 .decision{display:block;width:100%;border:0;border-radius:0;border-top:1px solid #e3eaee;padding:12px 0 6px;margin-top:9px;background:none}
 .decision{text-align:left;font:inherit;color:inherit;cursor:pointer}.decision:hover{background:#f1faf8}
 span.tag{display:inline-block;background:#e2f5ef;color:#057267;font-size:12px;padding:4px 9px;border-radius:6px;white-space:nowrap}
@@ -243,6 +254,7 @@ code{font-size:12px}
 </main>
 
 <dialog id="panel" aria-labelledby="pTitle"></dialog>
+<dialog id="lb" aria-label="Xem ảnh"><div class="lbtop"><span id="lbN"></span><span><button id="lbHide" class="lbb">Ẩn ảnh</button><button class="lbb" data-lbx>Đóng ×</button></span></div><div class="lbimg"><button class="lbnav" id="lbPrev" aria-label="Ảnh trước">‹</button><img id="lbImg" alt=""><button class="lbnav" id="lbNext" aria-label="Ảnh sau">›</button></div><div id="lbMeta"></div></dialog>
 <dialog id="fdlg" style="margin:auto;height:auto;width:min(760px,94%);border-radius:14px" aria-label="Biểu mẫu"></dialog>
 <dialog id="wdlg" style="margin:auto;height:auto;width:min(520px,94%);border-radius:14px" aria-label="Trọng số"></dialog>
 

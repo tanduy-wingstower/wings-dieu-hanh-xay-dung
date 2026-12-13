@@ -54,6 +54,17 @@ const fid=r.state.files[0].id;let fg=ui.fileGet('DEMO',fid);ok(fg.code===200&&Bu
 as('gs@vi-du.vn');r=ui.api('verify','DEMO',{id:fid});ok(r.result.code===200,'Giám sát xác minh tệp (SHA-256 khớp)');
 const f=Object.values(g.__files).find(x=>x._blob&&x._blob.getName&&x._blob.getName()==='anh.jpg');f._blob=g.Utilities.newBlob('da-bi-trao','image/jpeg','anh.jpg');
 ok(ui.api('verify','DEMO',{id:fid}).result.code===409,'Tệp bị tráo trên Drive → 409');
+// 10b. Ảnh: thu nhỏ ở trình duyệt, lưu Drive không chia sẻ, trả về qua cổng dữ liệu theo quyền
+{const ph={full:Buffer.from('anh-lon').toString('base64'),thumb:Buffer.from('anh-nho').toString('base64'),w:1600,h:1200};
+as('nt@2nt.vn');ok(ui.api('photoAdd','DEMO',{obj:'o4',photos:[ph]}).result.code===403,'Nhà thầu không tự tải ảnh (gửi qua mail) → 403');
+as('gs@vi-du.vn');let q=ui.api('photoAdd','DEMO',{obj:'o4',kind:'Thực tế',caption:'Khung trần',photos:[ph,ph]});
+ok(q.result.code===200&&q.state.photos.length===2&&q.result.ids.join()==='HA0001,HA0002','Giám sát thêm 2 ảnh cho WT04');
+ok(ui.api('photoAdd','DEMO',{obj:'o4',kind:'Lạ',photos:[ph]}).result.code===422,'Loại ảnh lạ bị chặn');
+q=ui.api('photoAdd','DEMO',{obj:'o1',kind:'Mẫu duyệt',photos:[ph]});ok(q.result.code===200&&q.state.photos.length===3,'Ảnh mẫu duyệt cho WT01');
+let pg=ui.photoGet('DEMO',['HA0001','HA0003'],'thumb');ok(pg.code===200&&Buffer.from(pg.items.HA0001.split(',')[1],'base64').toString()==='anh-nho','Tải ảnh nhỏ qua cổng dữ liệu');
+pg=ui.photoGet('DEMO',['HA0001'],'full');ok(Buffer.from(pg.items.HA0001.split(',')[1],'base64').toString()==='anh-lon','Tải ảnh lớn khi mở');
+as('nt@2nt.vn');ok(ui.bootstrap('DEMO').state.photos.length===2&&!ui.photoGet('DEMO',['HA0003'],'thumb').items.HA0003,'Nhà thầu không thấy ảnh hạng mục ngoài phạm vi');
+as('gs@vi-du.vn');q=ui.api('photoEdit','DEMO',{id:'HA0002',hide:true});ok(q.result.code===200&&q.state.photos.length===2&&!ui.photoGet('DEMO',['HA0002'],'thumb').items.HA0002,'Ẩn ảnh: không còn hiện, không tải được');}
 // 11. Trọng số, thêm hạng mục, trình thay đổi ở dự án thật
 as('qlda@vi-du.vn');r=ui.bootstrap();ok(r.pid==='WT0607'&&r.state.objects.length===0,'Mặc định mở dự án thật WT0607 (trống)');
 r=ui.api('addObject','WT0607',{code:'T06-01',name:'Trần thạch cao',area:'Tầng 06',floor:'06',trade:'Hoàn thiện',w:60,plan:20,act:10});

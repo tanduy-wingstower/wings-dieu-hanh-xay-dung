@@ -29,6 +29,7 @@ function include(name){return typeof HTML_FILES!=='undefined'?HTML_FILES[name]:H
 function bootstrap(pid){return callData_('bootstrap',[pid||null]);}
 function api(action,pid,args){return callData_('api',[action,pid,args||{}]);}
 function fileGet(pid,id){return callData_('fileGet',[pid,id]);}
+function photoGet(pid,ids,size){return callData_('photoGet',[pid,ids,size]);}
 
 /* Chạy một lần trong trình soạn thảo: in ra UI_AUDIENCE để dán sang phần dữ liệu (khóa token với đúng ứng dụng này). */
 function showAudience(){var t=ScriptApp.getIdentityToken().split('.')[1];var c=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(t)).getDataAsString());Logger.log('UI_AUDIENCE = '+c.aud+'   (email: '+c.email+')');return c.aud;}

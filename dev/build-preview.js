@@ -29,7 +29,7 @@ function viewFor(S,u){const V=clone(S);V.objects=V.objects.filter(o=>canSee(u,o)
   V.changes=V.changes.filter(c=>ids[c.obj]);V.decisions=u.role==='nt'?[]:V.decisions.filter(d=>ids[d.obj]);
   Object.keys(V.po).forEach(k=>{if(!ids[V.po[k].obj])delete V.po[k];});Object.keys(V.defects).forEach(k=>{if(!ids[V.defects[k].obj])delete V.defects[k];});
   V.audit=V.audit.filter(a=>ids[a.obj]);V.files=V.files.filter(f=>ids[f.obj]);
-  V.log=(V.log||[]).filter(r=>!r.obj||ids[r.obj]);
+  V.log=(V.log||[]).filter(r=>!r.obj||ids[r.obj]);V.photos=(V.photos||[]).filter(p=>p.status!=='Ẩn'&&photoVisible(S,u,p));
   if(!canSeePrice(u)){V.changes.forEach(c=>{c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];V.contract=[];V.log.forEach(r=>{r.costImpact='Ẩn theo quyền';});}return V;}
 const SERVER={
  bootstrap(pid){const u=user();pid=pid||'DEMO';return{code:200,user:u,projects:[{id:'WT0607',name:'Fit-out tầng 06–07',isDemo:false},{id:'DEMO',name:'Gói hoàn thiện (dữ liệu minh họa)',isDemo:true}],pid,state:viewFor(DB[pid],u)};},
@@ -53,12 +53,15 @@ const SERVER={
    case 'reportSave':r=reportSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'reportVerify':r=reportVerify(S,a,{...u,roles:[u.role]},actor);break;
    case 'todoSave':r=todoSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'photoAdd':{const uu={...u,roles:[u.role]},e=photoCheck(S,a,uu);if(e){r=e;break;}const fs=a.photos.map(p=>{const t='t'+Math.random().toString(36).slice(2),f='f'+Math.random().toString(36).slice(2);IMG[t]=p.thumb;IMG[f]=p.full;return{thumbId:t,fullId:f,w:p.w,h:p.h};});r=photoAddRows(S,a,fs,uu,actor);break;}
+   case 'photoEdit':r=photoEdit(S,a,{...u,roles:[u.role]},actor);break;
    case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;
    case 'seedDemo':if(!u.isAdmin){r={code:403,msg:'Chỉ quản trị.'};break;}DB.DEMO=seed().DEMO;r={code:200,msg:'Đã nạp lại dữ liệu minh họa.'};break;
    default:r={code:400,msg:'Thao tác không hợp lệ.'};}
   S.audit.forEach(x=>delete x._new);save();const out=SERVER.bootstrap(pid);out.result=r;return out;}};
-function runner(ok,fail){const o={};['bootstrap','api','fileGet'].forEach(fn=>o[fn]=(...args)=>setTimeout(()=>{try{ok&&ok(JSON.parse(JSON.stringify(SERVER[fn](...args))));}catch(e){console.error(e);fail&&fail(e);}},120));
+function runner(ok,fail){const o={};['bootstrap','api','fileGet','photoGet'].forEach(fn=>o[fn]=(...args)=>setTimeout(()=>{try{ok&&ok(JSON.parse(JSON.stringify(SERVER[fn](...args))));}catch(e){console.error(e);fail&&fail(e);}},120));
   o.withSuccessHandler=f=>runner(f,fail);o.withFailureHandler=f=>runner(ok,f);return o;}
+const IMG={};SERVER.photoGet=(pid,ids,size)=>{const S=DB[pid],u=user(),items={};(S.photos||[]).filter(p=>ids.includes(p.id)&&p.status!=='Ẩn'&&photoVisible(S,u,p)).forEach(p=>{const b=IMG[size==='full'?p.fullId:p.thumbId];if(b)items[p.id]='data:image/jpeg;base64,'+b;});return{code:200,items};};
 SERVER.fileGet=(pid,id)=>({code:404,msg:'Bản xem thử không lưu tệp thật. Trên hệ thống thật, tệp được tải về sau khi kiểm quyền.'});
 window.google={script:{get run(){return runner();}}};
 window.__preview={reset(){localStorage.removeItem(KEY);location.reload();},setRole(r){localStorage.setItem(KEY+'-role',r);location.hash='';location.reload();},role};

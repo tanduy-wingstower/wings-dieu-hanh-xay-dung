@@ -28,6 +28,7 @@ var TABLES={
   HopDong:['projectId','key','value','ref','date','note'],
   BaoCao:['projectId','id','date','floor','area','stage','obj','work','pct','qty','crew','blocker','photo','by','at','status','verifiedBy','verifiedAt','note'],
   NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status'],
+  HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl'],
   CaiDat:['key','value']
 };
 var NUM={act:1,plan:1,w:1,orderWarn:1,docsWarn:1,cost:1,days:1,urgent:1,rank:1,version:1,price:1,ok:1,ordered:1,accepted:1,need:0,qty:1,pass:1,fail:1,amount:1,base:1,adj:1,pending:1,committed:1,paid:1,crit:1,phaseCurrent:1,forecastLateDays:1,seq:1,size:1,bStart:1,bEnd:1,cStart:1,cEnd:1,aStart:1,aEnd:1,fStart:1,fEnd:1};
@@ -53,7 +54,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v')==='3')return; // tăng số khi thêm bảng mới
+  if(props.getProperty('setup_v')==='4')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -71,7 +72,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    props.setProperty('setup_v','3');
+    props.setProperty('setup_v','4');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){return db_().getSheetByName(n);}
@@ -115,6 +116,7 @@ function loadState_(pid){
   S.contract=by('HopDong').map(function(r){delete r.projectId;return r;});
   S.reports=by('BaoCao').map(function(r){delete r.projectId;return r;});
   S.accept=by('NghiemThu').map(function(r){delete r.projectId;return r;});
+  S.photos=by('HinhAnh').map(function(r){delete r.projectId;return r;});
   return S;
 }
 function saveState_(pid,S,tables,email){
@@ -135,7 +137,8 @@ function saveState_(pid,S,tables,email){
     ViecCho:function(){return S.todo||[];},
     HopDong:function(){return S.contract||[];},
     BaoCao:function(){return S.reports||[];},
-    NghiemThu:function(){return S.accept||[];}
+    NghiemThu:function(){return S.accept||[];},
+    HinhAnh:function(){return S.photos||[];}
   };
   tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
@@ -169,6 +172,7 @@ function viewFor_(S,u){
   V.files=V.files.filter(function(f){return ids[f.obj];});
   V.log=(V.log||[]).filter(function(r){return!r.obj||ids[r.obj];});
   V.reports=(V.reports||[]).filter(function(r){return!r.obj||ids[r.obj];});
+  V.photos=(V.photos||[]).filter(function(p){return p.status!=='Ẩn'&&photoVisible(S,u,p);});
   if(!canSeePrice(u)){V.changes.forEach(function(c){c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];V.contract=[];V.log.forEach(function(r){r.costImpact='Ẩn theo quyền';});}
   return V;
 }
@@ -205,6 +209,8 @@ function api(action,pid,args){
       case 'reportSave':r=reportSave(S,args,u,actor);tables=['BaoCao'];break;
       case 'reportVerify':r=reportVerify(S,args,u,actor);tables=['BaoCao','DoiTuong'];break;
       case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
+      case 'photoAdd':r=photoAdd_(S,pid,u,args,actor);if(r.code===200)tables=['HinhAnh'];break;
+      case 'photoEdit':r=photoEdit(S,args,u,actor);tables=['HinhAnh'];break;
       case 'upload':r=upload_(S,pid,u,args,actor);break;
       case 'verify':r=verify_(S,pid,u,args,actor);break;
       case 'verifyAudit':r=verifyAudit();r.code=200;break;
@@ -244,6 +250,28 @@ function verify_(S,pid,u,a,actor){
     return{code:200,msg:st+'.'};}}
   return{code:404,msg:'Không tìm thấy tệp.'};
 }
+
+/* ---------- ảnh: trình duyệt đã thu nhỏ (ảnh lớn ≤1600 px, ảnh nhỏ ≤360 px); lưu cả hai vào thư mục Drive không chia sẻ ---------- */
+function photoFolder_(){
+  var id=getSetting_('photoFolderId');if(id){try{return DriveApp.getFolderById(id);}catch(e){}}
+  var root=DriveApp.getFolderById(getSetting_('driveFolderId')),f=root.createFolder('Ảnh công trình');setSetting_('photoFolderId',f.getId());return f;}
+function photoAdd_(S,pid,u,a,actor){
+  var e=photoCheck(S,a,u);if(e)return e;
+  var month=Utilities.formatDate(new Date(),TZ,'yyyy-MM'),root=photoFolder_(),it=root.getFoldersByName(pid+' · '+month),folder=it.hasNext()?it.next():root.createFolder(pid+' · '+month);
+  var stamp=Utilities.formatDate(new Date(),TZ,'yyMMdd-HHmmss'),files=[];
+  for(var i=0;i<a.photos.length;i++){var p=a.photos[i],full=Utilities.base64Decode(p.full||''),th=Utilities.base64Decode(p.thumb||'');
+    if(!full.length||!th.length)return{code:422,msg:'Ảnh thứ '+(i+1)+' trống.'};if(full.length>4*1024*1024)return{code:422,msg:'Ảnh thứ '+(i+1)+' quá lớn sau khi thu nhỏ.'};
+    var nm=stamp+'-'+(i+1),fF=folder.createFile(Utilities.newBlob(full,'image/jpeg',nm+'.jpg')),fT=folder.createFile(Utilities.newBlob(th,'image/jpeg',nm+'-nho.jpg'));
+    fF.setDescription('Tải bởi '+u.email);files.push({fullId:fF.getId(),thumbId:fT.getId(),w:p.w,h:p.h});}
+  return photoAddRows(S,a,files,u,actor);}
+/* Trả ảnh cho người đã đăng nhập, sau khi kiểm quyền theo hạng mục gắn với ảnh. */
+function photoGet_(pid,ids,size){
+  var u=currentUser_();if(!u.ok)return{code:401,msg:'Chưa được cấp quyền.'};
+  ids=(ids||[]).slice(0,size==='full'?1:40);var want={};ids.forEach(function(x){want[x]=1;});
+  var rows=readTable_('HinhAnh').filter(function(r){return String(r.projectId)===String(pid)&&want[r.id]&&r.status!=='Ẩn';});
+  var S={objects:readTable_('DoiTuong').filter(function(o){return String(o.projectId)===String(pid);})},items={};
+  rows.forEach(function(r){if(!photoVisible(S,u,r))return;try{var b=DriveApp.getFileById(size==='full'?r.fullId:r.thumbId).getBlob();items[r.id]='data:'+(b.getContentType()||'image/jpeg')+';base64,'+Utilities.base64Encode(b.getBytes());}catch(e){}});
+  return{code:200,items:items};}
 
 /* ---------- dữ liệu minh họa: chỉ dùng cho bộ kiểm thử (test/server.js), không có nút gọi trên app ---------- */
 function seedDemo(u){

@@ -22,6 +22,7 @@ function doPost(e){
       case 'bootstrap':out=bootstrap(a[0]);break;
       case 'api':out=api(a[0],a[1],a[2]);break;
       case 'fileGet':out=fileGet_(a[0],a[1]);break;
+      case 'photoGet':out=photoGet_(a[0],a[1],a[2]);break;
       default:out={code:400,msg:'Lệnh không hợp lệ.'};
     }
   }catch(err){out={code:500,msg:'Lỗi máy chủ dữ liệu: '+err.message};}

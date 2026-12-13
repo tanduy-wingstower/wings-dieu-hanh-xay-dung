@@ -66,7 +66,9 @@ function currentUser_(){
   if(!r)return{ok:true,email:email,name:email,role:'xem',roles:['xem'],scope:'',isAdmin:false,viewer:true}; // ai có link: chỉ xem
   // Cột role có thể ghi nhiều vai trò, ví dụ "qlda+gs": vai trò đầu là vai trò chính (quyền xem, duyệt…), các vai trò sau cộng thêm quyền riêng.
   var roles=String(r.role||'qlda').split(/[+,;\s]+/).filter(String);
-  return{ok:true,email:email,name:r.name||email,role:roles[0],roles:roles,scope:r.scope||'',isAdmin:roles.indexOf('cdt')>=0||roles.indexOf('admin')>=0};
+  if(roles[0]==='xem')return{ok:true,email:email,name:r.name||email,role:'xem',roles:['xem'],scope:'',isAdmin:false,viewer:true};
+  var canEdit=roles.some(function(x){return['cdt','qlda','gs','nt','mh','tk','admin'].indexOf(x)>=0;}); // IWG, QS… không có phần sửa nào = chỉ xem
+  return{ok:true,email:email,name:r.name||email,role:roles[0],roles:roles,scope:r.scope||'',isAdmin:roles.indexOf('cdt')>=0||roles.indexOf('admin')>=0,viewer:!canEdit};
 }
 
 /* ---------- bảng ---------- */

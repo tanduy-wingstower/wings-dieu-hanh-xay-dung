@@ -279,7 +279,7 @@ button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;
 .drm td.rms button.on{background:#0e3d7e;border:0;color:#fff}.drm td.rms button.due{border-color:#e09a00}.drm td.rms button:disabled{cursor:default}
 .drm th.rms{text-align:center;font-size:12px;line-height:1.25}.drm th:first-child{width:200px}.drm th:nth-child(2),.drm th:last-child{width:56px}
 #dtip{position:fixed;pointer-events:none;z-index:99;background:#0c2b38;color:#fff;font-size:13px;padding:8px 10px;border-radius:8px;max-width:300px;opacity:0;transition:opacity .1s;box-shadow:0 4px 14px #0003}#dtip b{display:block}
-#setTbl th.c,#setTbl td.c{text-align:center;white-space:nowrap}#setTbl input.setin{height:36px;padding:0 8px;border:1px solid #c9d3d7;border-radius:6px;font:inherit}#setTbl input[type=checkbox]{width:18px;height:18px}
+#setTbl{table-layout:fixed;width:100%}#setTbl th:nth-child(1){width:24%}#setTbl th:nth-child(2){width:17%}#setTbl th:nth-child(3){width:10%}#setTbl th.c{white-space:normal;line-height:1.25;text-align:center}#setTbl td.c{text-align:center}#setTbl input.setin{width:100%;box-sizing:border-box;height:36px;padding:0 8px;border:1px solid #c9d3d7;border-radius:6px;font:inherit}#setTbl input[type=checkbox]{width:18px;height:18px}.setlg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:14px}.setlg div{background:#fff;border:1px solid #e3e9eb;border-radius:10px;padding:10px 12px}.setlg b{display:block;margin-bottom:3px}.setlg span{color:#5d7480;font-size:13px}
 </style>
 </head>
 <body>
@@ -403,6 +403,7 @@ button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;
   <div class="row"><h1>Cài đặt quyền</h1><span><button class="btn" id="setUndo" style="padding:9px 14px;border-radius:8px">Hoàn tác</button> <button class="btn" id="setAdd" style="padding:9px 14px;border-radius:8px">+ Thêm tài khoản</button> <button class="btn primary" id="setSave" style="padding:9px 14px;border-radius:8px">Lưu</button></span></div>
   <p id="setMsg" role="status" style="margin:10px 0"></p>
   <section class="list"><div class="scroll"><table id="setTbl" class="settbl"></table></div></section>
+  <section class="setlg" id="setLegend"></section>
 </main>
 <main id="v-tests" class="hidden">
   <div class="row"><h1>Kiểm thử nghiệm thu (mục 12)</h1><button class="btn primary" id="runTests" style="padding:9px 14px;border-radius:8px">Chạy kiểm thử</button></div>

@@ -751,7 +751,7 @@ LOGIC_FUNCS.push(linesOf,lineStages,lineWins,linePlan,lineAct,linePlanObj,lineSp
 LOGIC_CONSTS.LINE_FIELDS=LINE_FIELDS;LOGIC_CONSTS.LINE_STAGES=LINE_STAGES;
 
 /* ---------- Cài đặt quyền (14/12): ai có link chỉ xem; danh sách email + quyền do Quản trị sửa ---------- */
-var ROLE_ORDER=['cdt','qlda','gs','qs','mh','tk','nt','hq','admin'];
+var ROLE_ORDER=['cdt','qlda','gs','qs','mh','tk','nt','hq','admin','xem'];
 function memberCheck(old,rows,me){
   if(!Array.isArray(rows)||!rows.length)return{code:422,msg:'Danh sách trống.'};
   var seen={},out=[],prev={};(old||[]).forEach(function(r){prev[String(r.email).toLowerCase()]=r;});
@@ -760,7 +760,7 @@ function memberCheck(old,rows,me){
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return{code:422,msg:'Email không hợp lệ: '+(em||'(trống)')};
     if(seen[em])return{code:422,msg:'Email bị trùng: '+em};seen[em]=1;
     var rl=ROLE_ORDER.filter(function(k){return(r.roles||[]).indexOf(k)>=0;});
-    if(!rl.length)return{code:422,msg:'Chưa chọn quyền nào cho '+em+'.'};
+    if(rl.length>1)rl=rl.filter(function(k){return k!=='xem';});if(!rl.length)rl=['xem']; // không tick quyền sửa nào = chỉ xem
     var p=prev[em]||{},sc=String(r.scope!=null?r.scope:(p.scope||''));
     if(rl[0]==='nt'&&!sc)sc=TRADES.join(',');
     out.push({email:em,name:String(r.name||p.name||'').trim(),role:rl.join('+'),scope:sc,active:r.active===false?'FALSE':'TRUE',note:String(p.note||r.note||'')});}

@@ -884,17 +884,25 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-xby],[data
   const X=xPrep();if(d.xby||d.xz||d.xopen!=null||d.xg)xGantt(X);else if(d.xday)xBoard(X);else if(d.xo){xMap(X);xTable(X);$('xTb').scrollIntoView({behavior:'smooth',block:'nearest'});}else{xMap(X);xTable(X);}});
 ['xQ','xTr','xSt','xGd'].forEach(i=>document.addEventListener('input',e=>{if(e.target&&e.target.id===i&&S)xTable(xPrep());}));
 
-/* ---------- Cài đặt quyền: email + tick quyền (chỉ Quản trị / Chủ đầu tư) ---------- */
-const SET_ROLES=[['cdt','Chủ đầu tư'],['qlda','Ban QLDA'],['gs','Giám sát'],['qs','QS / Kế toán'],['mh','Mua hàng'],['tk','Thiết kế'],['nt','Nhà thầu'],['hq','IWG (HQ)'],['admin','Quản trị']];
+/* ---------- Cài đặt quyền: mỗi email tick các phần được sửa; không tick = chỉ xem (chỉ Quản trị / Chủ đầu tư) ---------- */
+const SET_ROLES=[
+ ['cdt','Duyệt & quyết định','Duyệt phương án, chốt nghiệm thu giai đoạn, làm được mọi việc của các cột khác, vào Cài đặt'],
+ ['qlda','Kế hoạch & sổ thay đổi','Lịch thi công, hạng mục, trọng số, sổ thay đổi, việc chờ, nhận hàng'],
+ ['gs','Tiến độ & nghiệm thu','Nhập % từng dòng việc, xác nhận báo cáo, phiếu kiểm tra hiện trường, ảnh, biên bản nghiệm thu'],
+ ['nt','Nhà thầu báo cáo','Gửi báo cáo công trường (chờ Giám sát xác nhận), trình thay đổi; chỉ thấy hạng mục trong phạm vi của mình'],
+ ['mh','Nhận hàng','Ghi nhận hàng giao tới công trường'],
+ ['admin','Cài đặt quyền','Thêm email, đổi quyền trong màn này']];
 let SET_ROWS=null;
+const setEdit=r=>r.active&&r.roles.some(k=>SET_ROLES.some(x=>x[0]===k));
 function setRowsFrom(){return MEMBERS.map(m=>({email:m.email,name:m.name,roles:String(m.role).split(/[+,;\s]+/).filter(String),scope:m.scope,active:m.active}));}
 function renderSettings(){if(!U||!U.isAdmin)return;if(!SET_ROWS)SET_ROWS=setRowsFrom();
-  $('setTbl').innerHTML='<thead><tr><th>Email</th><th>Tên</th>'+SET_ROLES.map(([k,l])=>'<th class="c">'+h(l)+'</th>').join('')+'<th class="c">Đang dùng</th></tr></thead><tbody>'+
-    SET_ROWS.map((r,i)=>'<tr'+(r.active?'':' style="opacity:.55"')+'><td><input class="setin" data-si="'+i+'" data-sk="email" value="'+h(r.email)+'" placeholder="ten@gmail.com" style="min-width:190px"></td><td><input class="setin" data-si="'+i+'" data-sk="name" value="'+h(r.name)+'" style="min-width:110px"></td>'+
-      SET_ROLES.map(([k,l])=>'<td class="c"><input type="checkbox" aria-label="'+h(l)+'" data-si="'+i+'" data-sr="'+k+'"'+(r.roles.includes(k)?' checked':'')+'></td>').join('')+
-      '<td class="c"><input type="checkbox" aria-label="Đang dùng" data-si="'+i+'" data-sa="1"'+(r.active?' checked':'')+'></td></tr>').join('')+'</tbody>';}
+  $('setTbl').innerHTML='<thead><tr><th>Email</th><th>Tên</th><th>Quyền</th>'+SET_ROLES.map(([k,l,d])=>'<th class="c" title="'+h(d)+'">'+h(l)+'</th>').join('')+'</tr></thead><tbody>'+
+    SET_ROWS.map((r,i)=>'<tr><td><input class="setin" data-si="'+i+'" data-sk="email" value="'+h(r.email)+'" placeholder="ten@gmail.com"></td><td><input class="setin" data-si="'+i+'" data-sk="name" value="'+h(r.name)+'"></td>'+
+      '<td>'+(setEdit(r)?'<span class="tag good">Được sửa</span>':'<span class="tag" style="background:#eef2f3;color:#5d7480">Chỉ xem</span>')+'</td>'+
+      SET_ROLES.map(([k,l])=>'<td class="c"><input type="checkbox" aria-label="'+h(l)+'" data-si="'+i+'" data-sr="'+k+'"'+(r.roles.includes(k)?' checked':'')+'></td>').join('')+'</tr>').join('')+'</tbody>';
+  $('setLegend').innerHTML='<div><b>Chỉ xem</b><span>Không tick ô nào. Thấy toàn bộ app, không sửa được gì. Người có link nhưng không có trong danh sách cũng là Chỉ xem.</span></div>'+SET_ROLES.map(([k,l,d])=>'<div><b>'+h(l)+'</b><span>'+h(d)+'</span></div>').join('');}
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.si==null||!SET_ROWS)return;const r=SET_ROWS[+t.dataset.si];if(!r)return;
-  if(t.dataset.sk)r[t.dataset.sk]=t.value;else if(t.dataset.sr){r.roles=r.roles.filter(x=>x!==t.dataset.sr);if(t.checked)r.roles.push(t.dataset.sr);}else if(t.dataset.sa){r.active=t.checked;renderSettings();}
+  if(t.dataset.sk)r[t.dataset.sk]=t.value;else if(t.dataset.sr){r.roles=r.roles.filter(x=>x!==t.dataset.sr&&x!=='xem');if(t.checked)r.roles.push(t.dataset.sr);r.active=true;renderSettings();}
   $('setMsg').textContent='';});
 document.addEventListener('click',async e=>{const t=e.target.closest('#setAdd,#setSave,#setUndo');if(!t)return;
   if(t.id==='setAdd'){SET_ROWS.push({email:'',name:'',roles:[],scope:'',active:true});renderSettings();const ins=document.querySelectorAll('#setTbl input[data-sk="email"]');ins[ins.length-1].focus();return;}

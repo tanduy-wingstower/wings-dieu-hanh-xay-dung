@@ -114,7 +114,8 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  ok(ui.api('memberSave',b.pid,{rows:rows.map(r=>r.email==='owner@vi-du.vn'?Object.assign({},r,{roles:['qlda']}):r)}).code===422,'Không tự bỏ quyền Quản trị của mình');
  const n=ui.api('memberSave',b.pid,{rows:rows.concat([{email:'Moi@Vi-Du.vn',name:'Người mới',roles:['gs','qlda'],active:true}])});
  ok(n.code===200&&n.members.some(m=>m.email==='moi@vi-du.vn'&&m.role==='qlda+gs'),'Thêm email + tick quyền → lưu ThanhVien (vai trò xếp theo thứ tự)');
- as('moi@vi-du.vn');ok(ui.bootstrap(null).user.role==='qlda','Tài khoản mới vào với quyền đã tick');as('owner@vi-du.vn');}
+ as('moi@vi-du.vn');ok(ui.bootstrap(null).user.role==='qlda','Tài khoản mới vào với quyền đã tick');
+ as('owner@vi-du.vn');ui.api('memberSave',b.pid,{rows:n.members.map(m=>({email:m.email,name:m.name,roles:m.email==='moi@vi-du.vn'?[]:m.role.split('+'),active:m.active}))});as('moi@vi-du.vn');{const v=ui.bootstrap(null);ok(v.user.role==='xem'&&ui.api('addObject',v.pid,{code:'Y',name:'Y'}).code===403,'Bỏ hết tick → chỉ xem');}as('owner@vi-du.vn');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

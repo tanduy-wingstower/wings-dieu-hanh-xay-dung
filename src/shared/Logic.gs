@@ -342,7 +342,8 @@ function stageList(S){var sc=schedStatus(S),day=sc?sc.day:0;
   return(S.gantt||[]).filter(isStage).map(function(g,i){
     var st=g.a&&g.a[1]?'done':g.c[1]<day?'late':g.c[0]<=day?'cur':'';
     return{id:g.id,name:g.name,short:String(g.name).replace(/^GĐ\d+\s*/,''),no:(String(g.name).match(/^GĐ(\d+)/)||[])[1]||String(i+1),c:g.c,a:g.a,state:st,
-      items:(S.objects||[]).filter(function(o){return stagesOf(o).indexOf(g.id)>=0;}).length};});}
+      items:(S.objects||[]).filter(function(o){return stagesOf(o).indexOf(g.id)>=0;}).length,
+      floors:projFloors(S).map(function(f){return{f:f,done:floorAcc(S,g.id,f)};})};});}
 function realAlerts(S){var A=siteAlerts(S).concat(typeof stepAlerts==='function'?stepAlerts(S):[]),now=dmy(S.asOf),sc=schedStatus(S);
   (S.todo||[]).forEach(function(r){if(todoLate(S,r))A.push({rule:'Việc chờ quá hạn',target:r.id,sev:'Cao',text:String(r.task).slice(0,140)+' · hạn '+r.due,owner:r.owner||'—'});});
   if(sc)sc.overdue.forEach(function(g){A.push({rule:'Quá lịch chưa có biên bản',target:g.id,sev:'Trung bình',text:g.name+' · lịch xong '+dayLbl(S,g.c[1])+', chưa ghi biên bản',owner:'Giám sát'});});
@@ -359,8 +360,9 @@ function stageAccept(S,a,u,actor){
   var g=(S.gantt||[]).filter(function(x){return x.id===a.id&&x.id!=='TONG';})[0];if(!g)return{code:404,msg:'Không tìm thấy giai đoạn.'};
   var st=dmy(S.project&&S.project.ganttStart);if(!st)return{code:422,msg:'Dự án chưa có ngày bắt đầu lịch (ganttStart).'};
   S.accept=S.accept||[];
+  var fl=floorsOf(a.floor)[0]||'';if(fl&&projFloors(S).indexOf(fl)<0)return{code:422,msg:'Dự án không có tầng '+fl+'.'};
   if(a.clear){if(!hasRole(u,['cdt','admin']))return{code:403,msg:'Chỉ Chủ đầu tư được xóa ghi nhận nghiệm thu.'};
-    g.a=null;S.accept.forEach(function(r){if(r.stage===g.id&&r.status!=='Đã hủy')r.status='Đã hủy';});
+    g.a=null;S.accept.forEach(function(r){if(r.stage===g.id&&r.status!=='Đã hủy'&&(!fl||String(r.floor||'')===fl))r.status='Đã hủy';});
     audit(S,'',actor,'Nghiệm thu','Xóa ghi nhận nghiệm thu '+g.name+(a.note?' · '+a.note:''));return{code:200,msg:'Đã xóa ghi nhận nghiệm thu '+g.id+'.'};}
   var e=dmy(a.end),b=dmy(a.start)||null;if(!e)return{code:422,msg:'Nhập ngày nghiệm thu dạng dd/mm/yyyy.'};
   if(!String(a.note||'').trim())return{code:422,msg:'Nhập số biên bản hoặc ghi chú nghiệm thu.'};
@@ -368,15 +370,17 @@ function stageAccept(S,a,u,actor){
   if(db>de)return{code:422,msg:'Ngày bắt đầu sau ngày nghiệm thu.'};
   var now=dmy(S.asOf);if(now&&e>now)return{code:422,msg:'Ngày nghiệm thu không được sau hôm nay.'};
   var scope=String(a.scope||'').trim(),full=isStage(g)?(a.full===true||a.full==='TRUE'||!scope):true;
-  var miss=isStage(g)?prereqMissing(S,g.id,scope):[];
+  var miss=isStage(g)?prereqMissing(S,g.id,scope,fl):[];
   if(miss.length){
-    if(!hasRole(u,['cdt','admin'])||!String(a.override||'').trim())return{code:422,msg:'Chưa thể ghi nghiệm thu '+stageNo(g.id)+': '+miss.map(stageNo).join(', ')+' (công việc che khuất / điều kiện trước) chưa có biên bản'+(scope?' cho khu vực "'+scope+'"':'')+'. Chỉ Chủ đầu tư được ghi vượt, kèm lý do.',missing:miss};
+    if(!hasRole(u,['cdt','admin'])||!String(a.override||'').trim())return{code:422,msg:'Chưa thể ghi nghiệm thu '+stageNo(g.id)+(fl?' tầng '+fl:'')+': '+miss.map(stageNo).join(', ')+' (công việc che khuất / điều kiện trước) chưa có biên bản'+(scope?' cho khu vực "'+scope+'"':'')+'. Chỉ Chủ đầu tư được ghi vượt, kèm lý do.',missing:miss};
   }
   var n=S.accept.reduce(function(m,r){return Math.max(m,Number(String(r.id).replace(/\D/g,''))||0);},0)+1;
-  S.accept.push({id:'BB'+String(n).padStart(3,'0'),stage:g.id,date:a.end,scope:scope||'Toàn bộ',full:full?'TRUE':'FALSE',ref:String(a.note).slice(0,300),by:actor,at:S.asOf,override:miss.length?String(a.override):'',status:'Hiệu lực'});
-  if(full)g.a=[db,de];
-  audit(S,'',actor,'Nghiệm thu','Nghiệm thu '+g.name+(full?'':' (một phần: '+scope+')')+' ngày '+a.end+' · '+String(a.note).slice(0,200)+(miss.length?' · GHI VƯỢT điều kiện '+miss.join(',')+': '+a.override:''));
-  return{code:200,msg:'Đã ghi nghiệm thu '+stageNo(g.id)+(full?'':' một phần ('+scope+')')+' ngày '+a.end+'.'};}
+  S.accept.push({id:'BB'+String(n).padStart(3,'0'),stage:g.id,date:a.end,scope:scope||(fl?'Tầng '+fl:'Toàn bộ'),full:full?'TRUE':'FALSE',ref:String(a.note).slice(0,300),by:actor,at:S.asOf,override:miss.length?String(a.override):'',status:'Hiệu lực',floor:fl});
+  if(full&&!fl)g.a=[db,de];
+  if(full&&fl&&projFloors(S).every(function(f){return floorAcc(S,g.id,f);})){var ds=acceptsOf(S,g.id).filter(function(r){return String(r.full).toUpperCase()==='TRUE';}).map(function(r){return day(dmy(r.date));}).filter(function(x){return x;});
+    g.a=[Math.min.apply(null,[db].concat(ds)),Math.max.apply(null,[de].concat(ds))];}
+  audit(S,'',actor,'Nghiệm thu','Nghiệm thu '+g.name+(fl?' tầng '+fl:'')+(full?'':' (một phần: '+scope+')')+' ngày '+a.end+' · '+String(a.note).slice(0,200)+(miss.length?' · GHI VƯỢT điều kiện '+miss.join(',')+': '+a.override:''));
+  return{code:200,msg:'Đã ghi nghiệm thu '+stageNo(g.id)+(fl?' tầng '+fl:'')+(full?'':' một phần ('+scope+')')+' ngày '+a.end+'.'};}
 LOGIC_FUNCS.push(stageAccept);
 
 /* ---------- Liên kết giữa các bảng: sổ thay đổi ⇄ hạng mục BOQ ⇄ giai đoạn ⇄ việc chờ ---------- */
@@ -418,14 +422,19 @@ function acceptsOf(S,id){return(S.accept||[]).filter(function(r){return r.stage=
 function stageCovered(S,id,scope){var g=(S.gantt||[]).filter(function(x){return x.id===id;})[0];if(g&&g.a&&g.a[1])return true;
   var sc=String(scope||'').trim().toLowerCase();if(!sc)return false;
   return acceptsOf(S,id).some(function(r){return String(r.full).toUpperCase()==='TRUE'||String(r.scope).trim().toLowerCase()===sc;});}
-function prereqMissing(S,id,scope){var P=stagePrereq()[id]||[];
-  if(id==='NT10')return P.filter(function(p){var g=(S.gantt||[]).filter(function(x){return x.id===p;})[0];return g&&!(g.a&&g.a[1]);});
-  return P.filter(function(p){return!stageCovered(S,p,scope);});}
+function prereqMissing(S,id,scope,fl){var P=stagePrereq()[id]||[];
+  if(id==='NT10')return P.filter(function(p){var g=(S.gantt||[]).filter(function(x){return x.id===p;})[0];return g&&!(g.a&&g.a[1])&&!(fl&&floorAcc(S,p,fl));});
+  return P.filter(function(p){return!stageCovered(S,p,scope)&&!(fl&&floorAcc(S,p,fl));});}
+/* Nghiệm thu theo tầng: mỗi giai đoạn có biên bản riêng T7, T6; giai đoạn xong khi mọi tầng có biên bản đủ (hoặc một biên bản chung). */
+function projFloors(S){var f=[];(S.objects||[]).forEach(function(o){floorsOf(o.floor).forEach(function(x){if(f.indexOf(x)<0)f.push(x);});});
+  (S.floorPlan||[]).forEach(function(r){floorsOf(r.floor).forEach(function(x){if(f.indexOf(x)<0)f.push(x);});});return f.sort(function(a,b){return b-a;});}
+function floorAcc(S,id,f){var g=(S.gantt||[]).filter(function(x){return x.id===id;})[0];if(g&&g.a&&g.a[1])return true;f=String(Number(f)||'');
+  return acceptsOf(S,id).some(function(r){return String(r.full).toUpperCase()==='TRUE'&&(!String(r.floor||'')||(f&&String(r.floor)===f));});}
 /* Mỗi hạng mục chia phần giá trị theo giai đoạn; GĐ10 giữ 10%. Nghiệm thu đủ một giai đoạn thì phần đó được tính là khối lượng nghiệm thu. */
 function stageShares(o){var s=stagesOf(o),m=s.filter(function(x){return x!=='NT10';}),k=m.join(',');
   var P={'NT01,NT05,NT07':[10,40,40],'NT05,NT07':[45,45],'NT02,NT04':[50,40],'NT03,NT08':[50,40]}[k];
   var out={};m.forEach(function(x,i){out[x]=P?P[i]:90/m.length;});out.NT10=10;return out;}
-function acceptedPct(S,o){var sh=stepShares(S,o)||stageShares(o),G=S.gantt||[];return Object.keys(sh).reduce(function(a,id){var g=G.filter(function(x){return x.id===id;})[0];return a+(g&&g.a&&g.a[1]?sh[id]:0);},0);}
+function acceptedPct(S,o){var sh=stepShares(S,o)||stageShares(o),f=floorsOf(o.floor)[0]||'';return Math.round(Object.keys(sh).reduce(function(a,id){return a+(floorAcc(S,id,f)?sh[id]:0);},0)*1000)/1000;}
 /* Kế hoạch tự tính: theo lịch từng giai đoạn của hạng mục, tuyến tính trong khoảng ngày (khi tab DoiTuong không có cột plan). */
 function planAuto(S,o){var sc=schedStatus(S);if(!sc)return 0;var sp=stepPlan(S,o);if(sp!=null)return sp;var sh=stageShares(o),G=S.gantt||[];
   return Math.round(Object.keys(sh).reduce(function(a,id){var g=G.filter(function(x){return x.id===id;})[0];if(!g||!g.c)return a;
@@ -465,14 +474,15 @@ function reportVerify(S,a,u,actor){
   return{code:200,msg:(ok?'Đã xác nhận ':'Đã trả lại ')+r.id+msg2+'.'};}
 function siteAlerts(S){var A=[],sc=schedStatus(S),now=dmy(S.asOf);if(!sc)return A;
   var G=S.gantt||[],gg=function(id){return G.filter(function(x){return x.id===id;})[0];};
-  ['NT04','NT07'].forEach(function(id){var g=gg(id);if(!g||!g.c||(g.a&&g.a[1])||sc.day<g.c[0])return;
-    var miss=(stagePrereq()[id]||[]).filter(function(p){return!acceptsOf(S,p).length&&!(gg(p)&&gg(p).a&&gg(p).a[1]);});
-    if(miss.length)A.push({rule:'Công việc che khuất chưa nghiệm thu',target:id,sev:'Cao',text:stageNo(id)+' đã đến lịch nhưng '+miss.map(stageNo).join(', ')+' chưa có biên bản khu vực nào. Không đóng trần/vách, không trải sàn ở khu vực chưa nghiệm thu.',owner:'Giám sát'});});
+  var FL=projFloors(S);['NT04','NT07'].forEach(function(id){var g=gg(id);if(!g||!g.c||(g.a&&g.a[1]))return;
+    (FL.length?FL:['']).forEach(function(f){var w=f?stageWin(S,id,f):g.c;if(!w||sc.day<w[0]||(f&&floorAcc(S,id,f)))return;
+      var miss=(stagePrereq()[id]||[]).filter(function(p){return!(gg(p)&&gg(p).a&&gg(p).a[1])&&!acceptsOf(S,p).some(function(r){return!f||!String(r.floor||'')||String(r.floor)===f;});});
+      if(miss.length)A.push({rule:'Công việc che khuất chưa nghiệm thu',target:id,sev:'Cao',text:(f?'Tầng '+f+' · ':'')+stageNo(id)+' đã đến lịch nhưng '+miss.map(stageNo).join(', ')+' chưa có biên bản. Không đóng trần/vách, không trải sàn ở khu vực chưa nghiệm thu.',owner:'Giám sát'});});});
   prepList(S).forEach(function(p){if(p.state==='late')A.push({rule:'Việc chuẩn bị chưa ghi hoàn thành',target:p.id,sev:'Trung bình',text:p.name+' · lịch xong '+dayLbl(S,p.c[1])+', chưa ghi ngày hoàn thành / văn bản',owner:'Ban QLDA'});});
   (S.reports||[]).forEach(function(r){var d=dmy(r.at)||dmy(r.date);if(r.status==='Chờ xác nhận'&&d&&now&&(now-d)/864e5>2)A.push({rule:'Báo cáo chờ xác nhận quá 2 ngày',target:r.id,sev:'Trung bình',text:String(r.work).slice(0,140),owner:'Giám sát'});});
   var dl=deadlineStatus(S);if(dl.vsContract!=null&&dl.vsContract>0)A.push({rule:'Dự báo trễ so với hợp đồng',target:'TONG',sev:'Cao',text:'Dự báo '+dl.forecast+', hợp đồng '+dl.contractEnd+' (trễ '+dl.vsContract+' ngày lịch)',owner:'2NT'});
   return A;}
-LOGIC_FUNCS.push(isStage,prepList,stageNo,dayLbl,dayDiff,deadlineStatus,stagePrereq,acceptsOf,stageCovered,prereqMissing,stageShares,acceptedPct,planAuto,volumeStatus,reportSave,reportVerify,siteAlerts);
+LOGIC_FUNCS.push(isStage,prepList,stageNo,dayLbl,dayDiff,deadlineStatus,stagePrereq,acceptsOf,stageCovered,prereqMissing,projFloors,floorAcc,stageShares,acceptedPct,planAuto,volumeStatus,reportSave,reportVerify,siteAlerts);
 
 /* ---------- Hình ảnh (tab HinhAnh): mỗi ảnh lưu một lần, gắn được vào nhiều chỗ (hạng mục, giai đoạn, báo cáo, thay đổi, việc chờ). ---------- */
 function photoKinds(){return['Thực tế','Thiết kế','Mẫu duyệt','Biên bản','Hiện trạng'];}
@@ -518,14 +528,14 @@ var DIARY_KINDS=['Thang máy','Điện, nước','An toàn','Vệ sinh, rác','Y
 var GATE_KINDS=['Wings chốt','Nghiệm thu che khuất','BQL','IWG, IT','Thay đổi'];
 function stepDefaults(){var R=[],add=function(grp,match,rows){rows.forEach(function(x,i){R.push({grp:grp,match:match,seq:String(i+1),step:x[0],w:x[1],stage:x[2],lead:x[3]||0,days:x[4]||0,gate:x[5]||''});});};
   add('Sàn','cong tac san',[['Đục, xử lý bề mặt',20,'NT01'],['Cán nền',30,'NT05'],['Bảo dưỡng, đo ẩm',10,'NT05'],['Đặt hàng thảm, vinyl',10,'NT07',2,14,'Wings chốt mẫu thảm, vinyl'],['Trải thảm, vinyl',25,'NT07',0,0,'Sàn đạt độ ẩm, sơn xong'],['Vệ sinh, nghiệm thu',5,'NT07']]);
-  add('Vách thạch cao','cong tac vach',[['Định vị',5,'NT02'],['Khung',25,'NT02'],['Bông, đóng mặt 1',15,'NT02'],['Đóng mặt 2',20,'NT04',0,0,'Nghiệm thu che khuất'],['Bả',15,'NT04'],['Sơn',20,'NT04']]);
-  add('Trần thạch cao','cong tac tran',[['Ty treo, khung',30,'NT02'],['Đóng tấm',30,'NT04',0,0,'Nghiệm thu MEP trên trần'],['Bả',20,'NT04'],['Sơn',20,'NT04']]);
+  add('Vách thạch cao','cong tac vach',[['Định vị',5,'NT02'],['Khung',25,'NT02'],['Bông, đóng mặt 1',15,'NT02'],['Đóng mặt 2',20,'NT04',0,0,'Nghiệm thu che khuất'],['Bả',15,'NT04'],['Sơn lót',10,'NT04'],['Sơn hoàn thiện',10,'NT10',0,0,'Cửa, thiết bị đã lắp']]);
+  add('Trần thạch cao','cong tac tran',[['Ty treo, khung',30,'NT02'],['Đóng tấm',30,'NT04',0,0,'Nghiệm thu MEP trên trần'],['Bả',20,'NT04'],['Sơn lót',10,'NT04'],['Sơn hoàn thiện',10,'NT10',0,0,'Thiết bị trần đã lắp']]);
   add('Cửa, vách kính','cong tac cua',[['Duyệt shop drawing',10,'NT06',17,3,'Wings chốt layout, kích thước'],['Đo thực tế',5,'NT06',15,2],['Gia công',35,'NT06',1,14],['Lắp đặt',40,'NT06'],['Phụ kiện, hoàn thiện',10,'NT06']]);
   add('Công tác khác','cong tac khac',[['Chuẩn bị vật tư',20,'NT09',1,7],['Thi công',80,'NT09']]);
   add('Chuẩn bị','chuan bi',[['Che chắn, bảo vệ',50,'NT01'],['Dọn dẹp, vận chuyển',50,'NT10']]);
   add('Nội thất','-nt-',[['Duyệt mẫu màu',5,'NT09',24,3,'Wings chốt màu gỗ, quầy, bàn'],['Shop drawing',10,'NT09',21,3],['Gia công',40,'NT09',1,20],['Lắp đặt',35,'NT09'],['Hoàn thiện',10,'NT09']]);
-  add('Điện, mạng','tu dien|chieu sang|o cam|mang cap|dien thoai|tivi',[['Ống, hộp âm',25,'NT03'],['Kéo dây',25,'NT03'],['Lắp thiết bị',35,'NT08',0,0,'Trần, vách đã sơn'],['Chạy thử',15,'NT08']]);
-  add('Điều hòa, PCCC, nước','-me-',[['Ống gió, ống âm trần',40,'NT03'],['Lắp thiết bị, miệng gió',40,'NT08'],['Chạy thử',20,'NT08']]);
+  add('Điện, mạng','tu dien|chieu sang|o cam|mang cap|dien thoai|tivi',[['Ống, hộp âm',25,'NT03'],['Kéo dây',25,'NT03'],['Lắp thiết bị',35,'NT08',0,0,'Trần, vách đã sơn lót'],['Chạy thử',15,'NT10']]);
+  add('Điều hòa, PCCC, nước','-me-',[['Ống gió, ống âm trần',40,'NT03'],['Lắp thiết bị, miệng gió',40,'NT08'],['Chạy thử',20,'NT10']]);
   return R;}
 function stepTpl(S){return(S.steps&&S.steps.length)?S.steps:stepDefaults();}
 function stepGroups(S){var out=[],by={};stepTpl(S).forEach(function(r){var g=by[r.grp];if(!g){g=by[r.grp]={grp:r.grp,match:r.match,steps:[]};out.push(g);}

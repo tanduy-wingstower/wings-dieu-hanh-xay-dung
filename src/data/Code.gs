@@ -31,7 +31,7 @@ var TABLES={
   TienDoBuoc:['projectId','obj','seq','pct','date','by','report'],
   KeHoach:['projectId','stage','floor','start','end','source','note'],
   NhatKyCT:['projectId','id','date','kind','floor','content','lost','by','at','source'],
-  NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status'],
+  NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status','floor'],
   HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl'],
   CaiDat:['key','value']
 };
@@ -58,7 +58,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v')==='5')return; // tăng số khi thêm bảng mới
+  if(props.getProperty('setup_v')==='6')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -76,7 +76,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    props.setProperty('setup_v','5');
+    props.setProperty('setup_v','6');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){return db_().getSheetByName(n);}

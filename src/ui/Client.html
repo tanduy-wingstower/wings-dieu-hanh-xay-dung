@@ -139,7 +139,7 @@ function stageDate(d){const s=parseD(S.project.ganttStart);if(!s)return'';const 
 function renderStages(){
   const L=stageList(S),PR=prepList(S);if(stage&&!L.some(g=>g.id===stage)&&!PR.some(g=>g.id===stage))stage='';
   const lbl={done:'Đã nghiệm thu',late:'Quá lịch',cur:'Đang làm theo lịch','':'Chưa đến lịch'};
-  $('phases').innerHTML=L.length?L.map(g=>'<li class="'+g.state+(stage===g.id?' sel':'')+'"><button data-stage="'+h(g.id)+'" aria-pressed="'+(stage===g.id)+'" title="'+h(g.name+' · '+lbl[g.state]+' · '+stageDate(g.c[0])+'–'+stageDate(g.c[1]))+'"><b>GĐ'+h(g.no)+' · '+h(stageDate(g.c[0]))+'</b>'+h(g.short)+'</button></li>').join('')
+  $('phases').innerHTML=L.length?L.map(g=>'<li class="'+g.state+(stage===g.id?' sel':'')+'"><button data-stage="'+h(g.id)+'" aria-pressed="'+(stage===g.id)+'" title="'+h(g.name+' · '+lbl[g.state]+' · '+stageDate(g.c[0])+'–'+stageDate(g.c[1]))+'"><b>GĐ'+h(g.no)+' · '+h(stageDate(g.c[0]))+'</b>'+h(g.short)+(g.state!=='done'&&(g.floors||[]).some(x=>x.done)?'<em class="flok">'+g.floors.filter(x=>x.done).map(x=>'T'+h(x.f.padStart(2,'0'))+' ✓').join(' ')+'</em>':'')+'</button></li>').join('')
     :'<li style="grid-column:1/-1">Chưa có lịch 10 giai đoạn nghiệm thu. Ban QLDA nhập tab TienDo (NT01–NT10).</li>';
   const prepLine='';
   const cp=PR.find(x=>x.id===stage);
@@ -154,14 +154,15 @@ function emptyMsg(){
   return'Không có kết quả.';}
 function acceptHist(id){const xs=acceptsOf(S,id);const pm=stagePrereq()[id];
   return(pm?'<p><small>Điều kiện trước: '+pm.map(p=>{const ok=(S.gantt||[]).some(x=>x.id===p&&x.a&&x.a[1]),part=acceptsOf(S,p).length;return gdName(p)+(ok?' ✓':part?' (một phần)':' ✗');}).join(', ')+'</small></p>':'')+
-   (xs.length?'<p><small>Biên bản đã ghi: '+xs.map(r=>h(r.id)+' '+h(r.date)+' · '+h(r.scope)+(String(r.full).toUpperCase()==='TRUE'?' (đủ)':' (một phần)')+(r.override?' · ghi vượt: '+h(r.override):'')).join(' · ')+'</small></p>':'');}
+   (xs.length?'<p><small>Biên bản đã ghi: '+xs.map(r=>h(r.id)+' '+h(r.date)+(r.floor?' · Tầng '+h(String(r.floor).padStart(2,'0')):'')+' · '+h(r.scope)+(String(r.full).toUpperCase()==='TRUE'?' (đủ)':' (một phần)')+(r.override?' · ghi vượt: '+h(r.override):'')).join(' · ')+'</small></p>':'');}
 function stageForm(g,prep){
   if(!has('gs','qlda','cdt','admin'))return'';const done=g.a&&g.a[1];
   return '<details class="form"'+(done?'':' open')+'><summary>'+(prep?(done?'Sửa ghi nhận hoàn thành':'Ghi hoàn thành việc chuẩn bị'):done?'Sửa ghi nhận nghiệm thu '+h(g.id):'Ghi biên bản nghiệm thu '+h(g.id))+'</summary><div class="fgrid">'+
    '<label>Ngày bắt đầu thực tế<input id="saStart" placeholder="dd/mm/yyyy" value="'+h(g.a&&g.a[0]?stageDateY(g.a[0]):'')+'"></label>'+
    '<label>'+(prep?'Ngày hoàn thành (bắt buộc)':'Ngày nghiệm thu (bắt buộc)')+'<input id="saEnd" placeholder="dd/mm/yyyy" value="'+h(done?stageDateY(g.a[1]):'')+'"></label>'+
    '<label style="grid-column:span 2">'+(prep?'Văn bản / ghi chú (bắt buộc)':'Số biên bản / ghi chú (bắt buộc)')+'<input id="saNote" placeholder="'+(prep?'VD: BQL duyệt hồ sơ thi công, văn bản số … ngày …':'VD: BB-NT01 ngày …, đạt, ảnh đính kèm mail …')+'"></label>'+
-   (prep?'':'<label>Khu vực (để trống = toàn bộ giai đoạn)<input id="saScope" placeholder="VD: T6 hành lang D6–D14"></label><label style="align-self:end"><input type="checkbox" id="saFull" style="width:auto"> Đây là biên bản cuối, giai đoạn xong toàn bộ</label>')+
+   (prep?'':'<label>Tầng<select id="saFloor">'+projFloors(S).map(f=>'<option value="'+h(f)+'"'+(floorAcc(S,g.id,f)?'':'')+'>Tầng '+h(f.padStart(2,'0'))+(floorAcc(S,g.id,f)?' ✓':'')+'</option>').join('')+'<option value="">Cả các tầng</option></select></label>'+
+    '<label>Khu vực (để trống = cả tầng)<input id="saScope" placeholder="VD: hành lang D6–D14"></label><label style="align-self:end;grid-column:span 2"><input type="checkbox" id="saFull" style="width:auto" checked> Biên bản cuối, tầng này xong giai đoạn</label>')+
    (prep||!has('cdt','admin')?'':'<label style="grid-column:span 2">Lý do ghi vượt điều kiện che khuất (chỉ Chủ đầu tư, để trống nếu không cần)<input id="saOver"></label>')+'</div>'+
    '<p><button class="btn primary" data-saccept="'+h(g.id)+'" style="padding:8px 12px">'+(prep?'Ghi hoàn thành':'Ghi nghiệm thu')+'</button>'+(done&&has('cdt','admin')?' <button class="btn" data-saclear="'+h(g.id)+'" style="padding:8px 12px">Xóa ghi nhận</button>':'')+
    '</p><div id="saMsg"></div></details>';}
@@ -381,7 +382,7 @@ function renderGantt(){
     (g.c?'<i class="c" style="left:'+dx(g.c[0])+';width:'+dw(g.c[0],g.c[1])+'" title="Đã duyệt '+dlab(g.c[0])+'–'+dlab(g.c[1])+'"></i>':'')+
     (g.a?'<i class="a" style="left:'+dx(g.a[0])+';width:'+dw(g.a[0],g.a[1])+'" title="Thực tế"></i>':'')+
     (g.f?'<i class="f" style="left:'+dx(g.f[0])+';width:'+dw(g.f[0],g.f[1])+'" title="Dự báo đến '+dlab(g.f[1])+'"></i>':'')+'</div></div>'+
-    FP.filter(r=>r.stage===g.id).sort((a,b)=>Number(b.floor)-Number(a.floor)).map(r=>'<div class="gr fl"><div><small>Tầng '+h(String(r.floor).padStart(2,'0'))+' · '+dlab(r.d[0])+'–'+dlab(r.d[1])+'</small></div><div class="lane"><i class="p t'+h(String(Number(r.floor)))+'" style="left:'+dx(r.d[0])+';width:'+dw(r.d[0],r.d[1])+'"></i></div></div>').join('')).join('')+
+    FP.filter(r=>r.stage===g.id).sort((a,b)=>Number(b.floor)-Number(a.floor)).map(r=>'<div class="gr fl"><div><small>Tầng '+h(String(r.floor).padStart(2,'0'))+' · '+dlab(r.d[0])+'–'+dlab(r.d[1])+(floorAcc(S,g.id,r.floor)?' <b class="ok">✓</b>':'')+'</small></div><div class="lane"><i class="p t'+h(String(Number(r.floor)))+'" style="left:'+dx(r.d[0])+';width:'+dw(r.d[0],r.d[1])+'"></i></div></div>').join('')).join('')+
    (()=>{const ce=S.project.contractEnd||S.baseline;if(!ce)return'';const d=Math.round((parseD(ce)-start)/864e5)+1;return'<div class="gr"><div><b>Bàn giao theo hợp đồng</b></div><div class="lane"><span class="ms" style="left:'+dx(Math.min(d,DN))+'">◆ '+h(ce.slice(0,5))+'</span></div></div>';})()+
    (today>=D0&&today<=DN?'<div class="today" style="left:calc(236px + (100% - 252px) * '+((today-D0)/(DN-D0))+')"></div>':'');}
 /* ---------- báo cáo công trường: 2NT ghi, Giám sát xác nhận ---------- */
@@ -575,7 +576,7 @@ document.addEventListener('click',async e=>{
   if(ds.todoedit!=null){openTodoForm(ds.todoedit);return;}
   if(ds.logsave!=null){const a={id:ds.logsave||undefined};LOG_FIELDS.forEach(k=>{const el=$('lg_'+k);if(el)a[k]=el.value.trim();});
     const r=await act('logSave',a,'Đang ghi sổ thay đổi…');if(r.code===200){$('fdlg').close();toast(msg(r));}else if($('lgMsg'))$('lgMsg').innerHTML=msg(r);else toast(msg(r));return;}
-  if(ds.saccept||ds.saclear){const a=ds.saclear?{id:ds.saclear,clear:1,note:'xóa từ giao diện'}:{id:ds.saccept,start:$('saStart').value.trim(),end:$('saEnd').value.trim(),note:$('saNote').value.trim(),scope:$('saScope')?$('saScope').value.trim():'',full:$('saFull')?$('saFull').checked:false,override:$('saOver')?$('saOver').value.trim():''};
+  if(ds.saccept||ds.saclear){const a=ds.saclear?{id:ds.saclear,clear:1,note:'xóa từ giao diện'}:{id:ds.saccept,start:$('saStart').value.trim(),end:$('saEnd').value.trim(),note:$('saNote').value.trim(),scope:$('saScope')?$('saScope').value.trim():'',floor:$('saFloor')?$('saFloor').value:'',full:$('saFull')?$('saFull').checked:false,override:$('saOver')?$('saOver').value.trim():''};
     const r=await act('stageAccept',a,'Đang ghi nghiệm thu giai đoạn…');if(r.code===200)toast(msg(r));else if($('saMsg'))$('saMsg').innerHTML=msg(r);else toast(msg(r));return;}
   if(ds.todosave!=null){const a={id:ds.todosave||undefined};TODO_FIELDS.forEach(k=>{const el=$('td_'+k);if(el)a[k]=el.value.trim();});
     const r=await act('todoSave',a,'Đang ghi việc chờ…');if(r.code===200){$('fdlg').close();toast(msg(r));}else if($('tdMsg'))$('tdMsg').innerHTML=msg(r);else toast(msg(r));return;}

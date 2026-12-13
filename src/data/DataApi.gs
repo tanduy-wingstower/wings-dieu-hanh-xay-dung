@@ -8,7 +8,7 @@
 var CURRENT_EMAIL='';
 
 function doPost(e){
-  var out;
+  var out;_SS=null;_SH={};_RAW={};
   try{
     var req=JSON.parse(e.postData.contents||'{}'),P=PropertiesService.getScriptProperties();
     var key=P.getProperty('API_KEY')||(typeof WINGS_CONFIG!=='undefined'?WINGS_CONFIG.API_KEY:'');

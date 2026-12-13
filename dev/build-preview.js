@@ -78,7 +78,7 @@ SERVER.fileGet=(pid,id)=>({code:404,msg:'Bản xem thử không lưu tệp thậ
 window.google={script:{get run(){return runner();}}};
 window.__preview={reset(){localStorage.removeItem(KEY);location.reload();},setRole(r){localStorage.setItem(KEY+'-role',r);location.hash='';location.reload();},role};
 })();`;
-let html=src('ui/Index.html').replace('<?!= logic ?>',()=>logic).replace("<?!= include('Client'); ?>",()=>'<script>'+mock+'</script>\n'+src('ui/Client.html'));
+let html=src('ui/Index.html').replace('<?!= logic ?>',()=>logic).replace('<?!= boot ?>','null').replace("<?!= include('Client'); ?>",()=>'<script>'+mock+'</script>\n'+src('ui/Client.html'));
 const bar=`<div style="background:#fff0df;color:#7a3a14;font-size:13px;padding:8px 4%;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
 <b>Bản xem thử giao diện</b><span>Dữ liệu lưu trong trình duyệt này. Bản thật lưu vào Google Sheet và đăng nhập bằng email được chia sẻ.</span>
 <label>Xem với vai trò <select onchange="__preview.setRole(this.value)" id="pvRole"><option value="cdt">Chủ đầu tư (quản trị)</option><option value="qlda">Ban QLDA</option><option value="gs">Giám sát</option><option value="mh">Mua hàng</option><option value="nt">Nhà thầu 2NT · Cơ điện</option></select></label>

@@ -94,6 +94,16 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  const oid=r.state.objects[0].id;as('duy@vi-du.vn');const rp=ui.api('reportSave','WT0607',{date:'05/12/2026',work:'Lắp khung trần',obj:oid,pct:45});
  as('duy@vi-du.vn');const rv=ui.api('reportVerify','WT0607',{id:rp.result.id,ok:true});const dt=g.__sheets.DoiTuong;
  ok(rp.result.code===200&&rv.result.code===200&&rv.state.objects.find(o=>o.id===oid).act===45&&g.__sheets.BaoCao.rows.length===2&&dt.rows.some(x=>String(x[dt.rows[0].indexOf('act')])==='45'),'Báo cáo công trường: ghi, QLDA/GS xác nhận → % vào DoiTuong ('+rp.result.code+'/'+(rv.result&&rv.result.code)+')');}
+// 11d. Phương án tiến độ: bước công việc, lịch theo tầng, nhật ký công trường ghi bền vào tab riêng
+{as('duy@vi-du.vn');const st=ui.bootstrap('WT0607').state,o=st.objects[0];
+ const tdr=g.__sheets.TienDo;tdr.rows.push(tdr.rows[0].map(k=>({projectId:'WT0607',id:'NT02',name:'GĐ2',cStart:31,cEnd:50}[k]??'')));
+ const ad=ui.api('addObject','WT0607',{code:'T7-XD-A2',name:'T7 · Công tác vách',area:'Tầng 7',floor:'7',trade:'Hoàn thiện'});
+ as('duy@vi-du.vn');const ov=ad.state.objects.find(x=>x.code==='T7-XD-A2');
+ const r1=ui.api('reportSave','WT0607',{date:'12/12/2026',work:'Khung vách',steps:[{obj:ov.id,seq:'2',pct:100}]}),r2=ui.api('reportVerify','WT0607',{id:r1.result.id,ok:true});
+ ok(r2.result.code===200&&r2.state.objects.find(x=>x.id===ov.id).act===25&&g.__sheets.TienDoBuoc.rows.length===2,'Báo cáo theo bước → TienDoBuoc + % hạng mục (25%)');
+ const f=ui.api('floorPlanSave','WT0607',{rows:[{stage:'NT02',floor:'7',start:'27/11/2026',end:'14/12/2026'}]});ok(f.result.code===200&&g.__sheets.KeHoach.rows.length===2&&f.state.floorPlan[0].floor==='7','Lịch theo tầng ghi vào KeHoach');
+ const d=ui.api('diarySave','WT0607',{date:'05/12/2026',kind:'Điện, nước',content:'Cúp điện 14h–18h'});ok(d.result.code===200&&g.__sheets.NhatKyCT.rows.length===2,'Nhật ký công trường ghi vào NhatKyCT');
+ const t=ui.api('stepTplSave','WT0607',{rows:vm.runInContext('stepDefaults',data)()});ok(t.result.code===200&&g.__sheets.BuocViec.rows.length>30,'Trọng số bước lưu vào BuocViec');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

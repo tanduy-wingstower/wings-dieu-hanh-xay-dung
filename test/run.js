@@ -48,7 +48,7 @@ if(r2!==res.length)fail++;
  const sc=ctx.schedStatus(S);
  chk(sc.day===41&&sc.siteDay===12&&sc.total===55&&sc.stages===8&&ctx.stageList(S).every(g=>!/^CB/.test(g.id))&&ctx.prepList(S)[0].state==='late','Đồng hồ thi công tính từ nhận mặt bằng 01/12: ngày 12/55; việc chuẩn bị CB không tính là giai đoạn, CB04 quá lịch chưa ghi');
  const dl=ctx.deadlineStatus(S);chk(dl.vsContract===0&&dl.vsTarget===36&&dl.openLate===20,'Mốc: đúng hạn hợp đồng 24/01, trễ 36 ngày so với mục tiêu 19/12 của Wings, khai trương 04/01 không kịp');
- chk(JSON.stringify(ctx.stageShares(S.objects[0]))==='{"NT02":50,"NT04":40,"NT10":10}'&&ctx.planAuto(S,S.objects[0])===31.5,'Chia phần giá trị theo giai đoạn (vách/trần 50/40/10); kế hoạch tự tính theo lịch = '+ctx.planAuto(S,S.objects[0])+'%');
+ chk(JSON.stringify(ctx.stageShares(S.objects[0]))==='{"NT02":50,"NT04":40,"NT10":10}'&&ctx.planAuto(S,S.objects[0])===23.5&&JSON.stringify(ctx.stepShares(S,S.objects[0]))==='{"NT02":27,"NT04":63,"NT10":10}','Chia phần giá trị theo bước (trần: khung 30 ở GĐ2, đóng tấm + bả + sơn 70 ở GĐ4); kế hoạch tự tính theo lịch = '+ctx.planAuto(S,S.objects[0])+'%');
  const al=ctx.realAlerts(S).map(a=>a.rule+':'+a.target);chk(al.includes('Công việc che khuất chưa nghiệm thu:NT04')&&al.includes('Việc chuẩn bị chưa ghi hoàn thành:CB04')&&!al.some(r=>/hợp đồng/.test(r)),'Cảnh báo che khuất GĐ4 khi GĐ2, GĐ3 chưa có biên bản; cảnh báo CB04');
  const a1=ctx.stageAccept(S,{id:'NT04',end:'12/12/2026',note:'BB',scope:'T6 hành lang'},{roles:['gs']},'GS');
  const a2=ctx.stageAccept(S,{id:'NT02',end:'11/12/2026',note:'BB-NT02-01',scope:'T6 hành lang'},{roles:['gs']},'GS');
@@ -59,10 +59,38 @@ if(r2!==res.length)fail++;
  chk(a1.code===422&&a3.code===422&&a3.missing.join()==='NT03'&&a2.code===200&&a4.code===200&&a5.code===200&&a6.code===422&&a7.code===200&&S.accept.length===4&&S.accept[3].override&&!S.gantt.find(g=>g.id==='NT02').a,'Che khuất: GĐ4 bị chặn đến khi GĐ2 và GĐ3 có biên bản cùng khu vực; biên bản một phần không đóng giai đoạn; chỉ Chủ đầu tư ghi vượt kèm lý do');
  chk(!ctx.realAlerts(S).some(a=>a.rule==='Công việc che khuất chưa nghiệm thu'),'Có biên bản khu vực thì hết cảnh báo che khuất');
  ctx.stageAccept(S,{id:'NT02',end:'12/12/2026',note:'BB-NT02 cuối',full:true,scope:'Toàn bộ'},{roles:['gs']},'GS');
- const v=ctx.volumeStatus(S);chk(Math.abs(v.accepted-30)<1e-9&&!v.reached&&v.threshold===80,'Khối lượng nghiệm thu lũy kế: GĐ2 xong = 50% × trọng số 60 = '+v.accepted+'% / mốc 80%');
+ const v=ctx.volumeStatus(S);chk(Math.abs(v.accepted-16.2)<1e-9&&!v.reached&&v.threshold===80,'Khối lượng nghiệm thu lũy kế: GĐ2 xong = 27% × trọng số 60 = '+v.accepted+'% / mốc 80%');
  const n1=ctx.stageAccept(S,{id:'NT10',end:'12/12/2026',note:'x'},{roles:['gs']},'GS');chk(n1.code===422,'GĐ10 cần GĐ1–GĐ9 đủ biên bản');
  const u2={roles:['nt'],role:'nt',scope:'Cơ điện'},r0=ctx.reportSave(S,{date:'12/12/2026',work:'Lắp khung trần',obj:'o3',pct:40},u2,'2NT'),r1=ctx.reportSave(S,{date:'12/12/2026',work:'Đi ống điện',obj:'o30',pct:25},u2,'2NT');
  const r2=ctx.reportSave(S,{date:'20/12/2026',work:'x'},u2,'2NT'),r3=ctx.reportSave(S,{date:'12/12/2026',work:'x',pct:30},u2,'2NT'),r4=ctx.reportVerify(S,{id:r1.id,ok:true},u2,'2NT');
  const r5=ctx.reportVerify(S,{id:r1.id,ok:false},{roles:['gs']},'GS'),r6=ctx.reportVerify(S,{id:r1.id,ok:true},{roles:['gs']},'GS'),r7=ctx.reportVerify(S,{id:r1.id,ok:true},{roles:['gs']},'GS');
  chk(r0.code===403&&r1.code===200&&r2.code===422&&r3.code===422&&r4.code===403&&r5.code===422&&r6.code===200&&r7.code===409&&S.objects[1].act===25&&S.reports[0].status==='Đã xác nhận','Báo cáo công trường: nhà thầu chỉ báo hạng mục trong phạm vi, % chỉ vào hạng mục khi Giám sát xác nhận (o30 → 25%), không xác nhận hai lần');}
+{const chk=(c,m)=>{console.log((c?'ĐẠT ':'LỖI ')+m);if(!c)fail++;};
+ const G=[{id:'TONG',c:[1,84]},{id:'NT01',name:'GĐ1',c:[32,34]},{id:'NT02',name:'GĐ2',c:[31,50]},{id:'NT03',name:'GĐ3',c:[31,66]},{id:'NT04',name:'GĐ4',c:[41,50]},{id:'NT05',name:'GĐ5',c:[51,58]},{id:'NT06',name:'GĐ6',c:[59,65]},{id:'NT07',name:'GĐ7',c:[65,68]},{id:'NT08',name:'GĐ8',c:[62,74]},{id:'NT09',name:'GĐ9',c:[69,77]},{id:'NT10',name:'GĐ10',c:[78,84]}];
+ const S={asOf:'13/12/2026 10:00',project:{ganttStart:'02/11/2026',siteStart:'01/12/2026',isDemo:false},gantt:G,audit:[],accept:[],reports:[],stepDone:[],
+  floorPlan:[{stage:'NT04',floor:'7',start:'15/12/2026',end:'02/01/2027'},{stage:'NT04',floor:'6',start:'21/12/2026',end:'10/01/2027'},{stage:'NT06',floor:'7',start:'04/01/2027',end:'10/01/2027'}],
+  todo:[{id:'VC21',task:'Nghiệm thu che khuất T7',kind:'Nghiệm thu che khuất',floor:'7',blocks:'NT04',due:'12/12/2026',status:'Mở',owner:'Giám sát'},{id:'VC22',task:'Chốt cửa',kind:'Wings chốt',floor:'',blocks:'NT06',due:'18/12/2026',status:'Mở',owner:'Wings'}],
+  objects:[{id:'o8',code:'T7-XD-A2',name:'T7 · Công tác vách',floor:'7',trade:'Hoàn thiện',w:60,act:0},{id:'o7',code:'T7-XD-A1',name:'T7 · Công tác sàn',floor:'7',trade:'Hoàn thiện',w:20,act:0},{id:'o10',code:'T7-XD-A4',name:'T7 · Công tác cửa',floor:'7',trade:'Hoàn thiện',w:20,act:0}]};
+ const v=ctx.stepsOf(S,S.objects[0]),sn=ctx.stepsOf(S,S.objects[1]);
+ chk(v.length===6&&v[3].step==='Đóng mặt 2'&&v[3].win.join()==='44,62'&&v[3].blocked.join()==='VC21'&&sn[0].na&&!sn[1].na,'Bước vách T7: lịch GĐ4 theo tầng (15/12–02/01), bị cổng VC21 chặn; T7 không có bước đục sàn');
+ const c=ctx.stepsOf(S,S.objects[2]);chk(c[0].win.join()==='45,47'&&c[2].win.join()==='50,63','Bước làm ngoài xưởng lùi trước ngày lắp: duyệt shop drawing 14–16/12, gia công 21/12–03/01');
+ const gs={roles:['gs'],role:'gs'},nt={roles:['nt'],role:'nt',scope:'Cơ điện'};
+ const r1=ctx.reportSave(S,{date:'12/12/2026',work:'Khung + đóng mặt 1',steps:[{obj:'o8',seq:'1',pct:100},{obj:'o8',seq:'2',pct:100},{obj:'o8',seq:'3',pct:50}]},gs,'GS');
+ const bad1=ctx.reportSave(S,{date:'12/12/2026',work:'x',steps:[{obj:'o8',seq:'9',pct:50}]},gs,'GS'),bad2=ctx.reportSave(S,{date:'12/12/2026',work:'x',steps:[{obj:'o8',seq:'1',pct:120}]},gs,'GS'),bad3=ctx.reportSave(S,{date:'12/12/2026',work:'x',steps:[{obj:'o8',seq:'1',pct:50}]},nt,'2NT');
+ chk(r1.code===200&&bad1.code===422&&bad2.code===422&&bad3.code===403&&S.objects[0].act===0,'Báo cáo theo bước: kiểm bước và %, nhà thầu ngoài phạm vi bị chặn, chưa xác nhận thì % chưa đổi');
+ const r2=ctx.reportVerify(S,{id:r1.id,ok:true},gs,'GS');chk(r2.code===200&&S.objects[0].act===37.5&&S.stepDone.length===3,'Xác nhận báo cáo → % vách = 5+25+7.5 = '+S.objects[0].act+'%');
+ const r3=ctx.reportSave(S,{date:'12/12/2026',work:'không áp dụng',steps:[{obj:'o8',seq:'1',pct:-1}]},gs,'GS');ctx.reportVerify(S,{id:r3.id,ok:true},gs,'GS');
+ chk(Math.abs(S.objects[0].act-34.2)<0.05,'Bước không áp dụng bị loại khỏi trọng số: 32.5/95 = '+S.objects[0].act+'%');
+ const gl=ctx.gateList(S),al=ctx.stepAlerts(S).map(a=>a.rule+':'+a.target);
+ chk(gl[0].id==='VC21'&&gl[0].late&&gl[0].stuck.length===0&&gl[1].left===5&&al.join()==='','Cổng: VC21 quá hạn, VC22 còn 5 ngày; chưa bước nào đến lịch thì không cảnh báo chặn');
+ S.asOf='16/12/2026 09:00';chk(ctx.stepAlerts(S).some(a=>a.rule==='Việc đến lịch nhưng cổng chưa mở'&&a.target==='VC21'),'Đến lịch đóng mặt 2 mà cổng che khuất chưa mở → cảnh báo Cao');
+ S.todo[0].status='Xong';chk(ctx.stepsOf(S,S.objects[0])[3].blocked.length===0,'Đóng cổng thì hết chặn');
+ const t0=JSON.parse(JSON.stringify(ctx.stepDefaults())),bad=t0.map(r=>r.grp==='Vách thạch cao'&&r.seq==='1'?{...r,w:10}:r);
+ chk(ctx.stepTplSave(S,{rows:bad},{roles:['qlda']},'QLDA').code===422&&ctx.stepTplSave(S,{rows:t0},gs,'GS').code===403,'Trọng số bước: tổng nhóm khác 100 bị chặn; Giám sát không sửa');
+ const t1=t0.map(r=>r.grp==='Vách thạch cao'?{...r,w:{'1':10,'2':20,'3':15,'4':20,'5':15,'6':20}[r.seq]}:r);
+ chk(ctx.stepTplSave(S,{rows:t1},{roles:['cdt']},'CĐT').code===200&&Math.abs(S.objects[0].act-30.6)<0.05,'Chủ đầu tư đổi trọng số → % hạng mục tính lại = '+S.objects[0].act+'%');
+ const f1=ctx.floorPlanSave(S,{rows:[{stage:'NT04',floor:'7',start:'20/12/2026',end:'15/12/2026'}]},gs,'GS'),f2=ctx.floorPlanSave(S,{rows:[{stage:'NT04',floor:'7',start:'16/12/2026',end:'03/01/2027'}],source:'Lịch 2NT 15/12'},gs,'GS');
+ chk(f1.code===422&&f2.code===200&&S.floorPlan.length===1&&S.floorPlan[0].source==='Lịch 2NT 15/12','Lịch theo tầng: chặn ngày ngược, ghi căn cứ');
+ const d1=ctx.diarySave(S,{date:'05/12/2026',kind:'Điện, nước',floor:'06+07',content:'BQL cúp điện 14h–18h',lost:'4 giờ'},gs,'GS'),d2=ctx.diarySave(S,{date:'05/12/2026',kind:'Lạ',content:'x'},gs,'GS'),d3=ctx.diarySave(S,{date:'05/12/2026',kind:'Khác',content:'x'},nt,'2NT');
+ chk(d1.code===200&&S.diary[0].id==='NK001'&&d2.code===422&&d3.code===403,'Nhật ký công trường: Giám sát ghi, kiểm loại sự việc, nhà thầu không ghi');}
 process.exit(fail?1:0);

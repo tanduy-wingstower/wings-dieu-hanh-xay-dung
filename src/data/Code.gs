@@ -24,9 +24,13 @@ var TABLES={
   NhatKy:['projectId','seq','obj','at','entered','actor','email','type','text','hashPrev','hash'],
   TepHoSo:['projectId','id','obj','kind','name','driveId','url','sha256','size','mime','uploadedBy','uploadedAt','verifyStatus','verifiedBy','verifiedAt'],
   SoThayDoi:['projectId','id','date','floor','area','trade','content','source','status','confirmedBy','confirmedAt','ref','mep','costImpact','note','boq','obj','supersededBy','mailUrl'],
-  ViecCho:['projectId','id','task','owner','since','due','related','status','note'],
+  ViecCho:['projectId','id','task','owner','since','due','related','status','note','kind','floor','blocks'],
   HopDong:['projectId','key','value','ref','date','note'],
-  BaoCao:['projectId','id','date','floor','area','stage','obj','work','pct','qty','crew','blocker','photo','by','at','status','verifiedBy','verifiedAt','note'],
+  BaoCao:['projectId','id','date','floor','area','stage','obj','work','pct','qty','crew','blocker','photo','by','at','status','verifiedBy','verifiedAt','note','slot','steps'],
+  BuocViec:['projectId','grp','match','seq','step','w','stage','lead','days','gate'],
+  TienDoBuoc:['projectId','obj','seq','pct','date','by','report'],
+  KeHoach:['projectId','stage','floor','start','end','source','note'],
+  NhatKyCT:['projectId','id','date','kind','floor','content','lost','by','at','source'],
   NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status'],
   HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl'],
   CaiDat:['key','value']
@@ -54,7 +58,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v')==='4')return; // tăng số khi thêm bảng mới
+  if(props.getProperty('setup_v')==='5')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -72,7 +76,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    props.setProperty('setup_v','4');
+    props.setProperty('setup_v','5');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){return db_().getSheetByName(n);}
@@ -117,6 +121,10 @@ function loadState_(pid){
   S.reports=by('BaoCao').map(function(r){delete r.projectId;return r;});
   S.accept=by('NghiemThu').map(function(r){delete r.projectId;return r;});
   S.photos=by('HinhAnh').map(function(r){delete r.projectId;return r;});
+  S.steps=by('BuocViec').map(function(r){delete r.projectId;return r;});
+  S.stepDone=by('TienDoBuoc').map(function(r){delete r.projectId;r.seq=String(r.seq);return r;});
+  S.floorPlan=by('KeHoach').map(function(r){delete r.projectId;r.floor=String(r.floor);return r;});
+  S.diary=by('NhatKyCT').map(function(r){delete r.projectId;return r;});
   return S;
 }
 function saveState_(pid,S,tables,email){
@@ -138,7 +146,11 @@ function saveState_(pid,S,tables,email){
     HopDong:function(){return S.contract||[];},
     BaoCao:function(){return S.reports||[];},
     NghiemThu:function(){return S.accept||[];},
-    HinhAnh:function(){return S.photos||[];}
+    HinhAnh:function(){return S.photos||[];},
+    BuocViec:function(){return S.steps||[];},
+    TienDoBuoc:function(){return S.stepDone||[];},
+    KeHoach:function(){return S.floorPlan||[];},
+    NhatKyCT:function(){return S.diary||[];}
   };
   tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
@@ -207,7 +219,10 @@ function api(action,pid,args){
       case 'logSave':r=logSave(S,args,u,actor);tables=['SoThayDoi'];break;
       case 'stageAccept':r=stageAccept(S,args,u,actor);tables=['TienDo','NghiemThu'];break;
       case 'reportSave':r=reportSave(S,args,u,actor);tables=['BaoCao'];break;
-      case 'reportVerify':r=reportVerify(S,args,u,actor);tables=['BaoCao','DoiTuong'];break;
+      case 'reportVerify':r=reportVerify(S,args,u,actor);tables=['BaoCao','DoiTuong','TienDoBuoc'];break;
+      case 'stepTplSave':r=stepTplSave(S,args,u,actor);tables=['BuocViec','DoiTuong'];break;
+      case 'floorPlanSave':r=floorPlanSave(S,args,u,actor);tables=['KeHoach','DoiTuong'];break;
+      case 'diarySave':r=diarySave(S,args,u,actor);tables=['NhatKyCT'];break;
       case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
       case 'photoAdd':r=photoAdd_(S,pid,u,args,actor);if(r.code===200)tables=['HinhAnh'];break;
       case 'photoEdit':r=photoEdit(S,args,u,actor);tables=['HinhAnh'];break;

@@ -144,6 +144,16 @@ label.f{display:block;margin:8px 0 4px;font-size:13px;color:#4f6470}
 .gr .lane i{position:absolute;height:8px;border-radius:4px}
 .gr .lane i.b{top:4px;background:#c9d5db}.gr .lane i.c{top:15px;background:#6c8b99}.gr .lane i.a{top:26px;background:#13ac96}.gr .lane i.f{top:37px;height:6px;background:repeating-linear-gradient(45deg,#dc9946,#dc9946 3px,#fff0df 3px,#fff0df 6px)}
 .gr.crit .lane i.c{background:#a3241a}
+.gr.fl{min-height:26px;border-top:1px dashed #edf1f3}.gr.fl .lane{height:20px}.gr.fl .lane i.p{top:6px;background:#3d8fb0}.gr.fl .lane i.p.t6{background:#8a6fb8}.gr.fl>div:first-child{padding-left:14px;color:#5d7480}
+table.steps{width:100%;border-collapse:collapse;margin-top:10px}table.steps td{border-top:1px solid #e5ebee;padding:7px 4px;vertical-align:top;white-space:normal}
+table.steps tr.na td{color:#9aaab2}table.steps tr.dn td:first-child b{color:#076960}table.steps select{width:100%}
+.lnk.lock{color:#a3241a;font-size:12px;margin-left:4px}
+#gateBox:empty{display:none}#gateBox{margin-top:16px}
+.gates{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:10px}
+.gate{display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid #dbe4e8;border-left:4px solid #dc9946;border-radius:8px;padding:10px 12px;cursor:pointer}
+.gate.late{border-left-color:#a3241a;background:#fff6f5}.gate.soon{border-left-color:#c27012}.gate:hover{background:#f1faf8}
+.gate b{font-size:14px;line-height:1.35}.gate small{color:#5d7480}
+table.fp{border-collapse:collapse;width:100%}table.fp th,table.fp td{padding:5px 6px;border-top:1px solid #e5ebee;text-align:left;font-size:13px;vertical-align:top}table.fp input{width:100%;min-width:90px}table.fp tr.gtop td{border-top:2px solid #c9d5db}
 .gh{display:grid;grid-template-columns:220px 1fr;font-size:11px;color:#59717f}
 .gh .days{position:relative;height:20px}.gh .days span{position:absolute;transform:translateX(-50%)}
 .today{position:absolute;top:0;bottom:0;width:2px;background:#173340;opacity:.8}
@@ -187,6 +197,7 @@ code{font-size:12px}
     </section>
     <section id="decBox"></section>
   </div>
+  <section id="gateBox"></section>
   <div class="kpis" id="kpis"></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <section class="list">
@@ -212,6 +223,9 @@ code{font-size:12px}
   <div class="row"><h1>Báo cáo công trường</h1></div>
   <div id="siteForm" style="margin-top:16px"></div>
   <section class="list" style="margin-top:16px"><div class="scroll"><table id="siteTbl"></table></div></section>
+  <h2 style="margin-top:24px">Nhật ký công trường</h2>
+  <div id="diaryForm" style="margin-top:10px"></div>
+  <section class="list" style="margin-top:10px"><div class="scroll"><table id="diaryTbl"></table></div></section>
 </main>
 
 <main id="v-log" class="hidden">
@@ -236,7 +250,9 @@ code{font-size:12px}
 <main id="v-gantt" class="hidden">
   <div class="row"><h1>Tiến độ 10 giai đoạn nghiệm thu</h1></div>
   <section class="list" style="margin-top:20px"><div class="scroll"><div class="gantt" id="gantt"></div></div>
-  <div class="legend"><span data-lg="b"><i style="background:#c9d5db"></i>Kế hoạch gốc</span><span><i style="background:#6c8b99"></i>Kế hoạch</span><span><i style="background:#13ac96"></i>Thực tế</span><span data-lg="f"><i style="background:repeating-linear-gradient(45deg,#dc9946,#dc9946 3px,#fff0df 3px,#fff0df 6px)"></i>Dự báo</span><span data-lg="crit"><i style="background:#a3241a"></i>Đường găng</span><span><i style="background:#173340;width:2px"></i>Hôm nay</span></div></section>
+  <div class="legend"><span><i style="background:#3d8fb0"></i>Tầng 07</span><span><i style="background:#8a6fb8"></i>Tầng 06</span><span data-lg="b"><i style="background:#c9d5db"></i>Kế hoạch gốc</span><span><i style="background:#6c8b99"></i>Kế hoạch</span><span><i style="background:#13ac96"></i>Thực tế</span><span data-lg="f"><i style="background:repeating-linear-gradient(45deg,#dc9946,#dc9946 3px,#fff0df 3px,#fff0df 6px)"></i>Dự báo</span><span data-lg="crit"><i style="background:#a3241a"></i>Đường găng</span><span><i style="background:#173340;width:2px"></i>Hôm nay</span></div></section>
+  <div id="fpBox" style="margin-top:16px"></div>
+  <div id="stepBox" style="margin-top:12px"></div>
 </main>
 
 <main id="v-cost" class="hidden">

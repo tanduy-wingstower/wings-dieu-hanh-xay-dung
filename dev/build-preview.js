@@ -9,7 +9,7 @@ const mock=`
 (function(){
 const USERS={cdt:{email:'cdt@vi-du.vn',name:'Lãnh đạo CĐT',role:'cdt',scope:'',isAdmin:true},qlda:{email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',scope:'',isAdmin:false},
  gs:{email:'gs@vi-du.vn',name:'Giám sát',role:'gs',scope:'',isAdmin:false},nt:{email:'2nt-me@vi-du.vn',name:'2NT · đội cơ điện',role:'nt',scope:'Cơ điện',isAdmin:false},mh:{email:'mh@vi-du.vn',name:'Mua hàng',role:'mh',scope:'',isAdmin:false}};
-const KEY='wings-preview-v2';
+const KEY='wings-preview-v3';
 function seed(){const S=SEED();S.boqUnlinked=[{code:'BOQ-0412',name:'Len chân tường gỗ'}];S.files=[];S.project.ganttStart='01/12/2026';
   S.cost=S.cost.map(c=>({code:c.code,name:c.name,base:c.base*1e6,adj:c.adj*1e6,pending:c.pending*1e6,committed:c.committed*1e6,accepted:c.accepted*1e6,paid:c.paid*1e6}));
   const E={project:{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:false,phaseCurrent:8,ganttStart:'02/11/2026',siteStart:'01/12/2026',contractEnd:'24/01/2027',openTarget:'04/01/2027'},
@@ -19,7 +19,13 @@ function seed(){const S=SEED();S.boqUnlinked=[{code:'BOQ-0412',name:'Len chân t
     {id:'TD25',date:'11/12/2026',floor:'06',area:'Hành lang D6–D14',trade:'Trần',content:'Bổ sung trần thạch cao hành lang từ cửa D6 đến D14',source:'Thực tế công trường',status:'Đã xác nhận',confirmedBy:'Wings (Duy)',confirmedAt:'11/12/2026',ref:'Mail 11/12',mep:'Có (đèn, PCCC, miệng gió)',costImpact:'Có (khối lượng thêm)',note:'',boq:'',obj:'',supersededBy:'',mailUrl:''},
     {id:'TD26',date:'11/12/2026',floor:'06+07',area:'Lobby, phòng họp',trade:'Thiết kế 3D',content:'Bản 3D RV11 và đề xuất duyệt mẫu vật liệu lần 2',source:'2NT',status:'Chờ xác nhận',confirmedBy:'',confirmedAt:'',ref:'RV11',mep:'Có thể',costImpact:'Chưa rõ',note:'',boq:'',obj:'',supersededBy:'',mailUrl:''}],
    todo:[{id:'VC01',task:'Duyệt 3D RV11',owner:'Wings',since:'11/12/2026',due:'',related:'TD26',status:'Mở',note:''},{id:'VC06',task:'Chốt tủ làm đá / tủ mát pantry T7',owner:'Wings (anh Hậu)',since:'08/12/2026',due:'09/12/2026',related:'TD20',status:'Mở',note:''}],
-   contract:[{key:'Giá trị trọn gói (gồm VAT 8%)',value:'3217648886',ref:'Mail Wings 03/12',date:'03/12/2026',note:''},{key:'Mốc bàn giao',value:'24/01/2027',ref:'Tiến độ RV01',date:'04/12/2026',note:''}]};
+   contract:[{key:'Giá trị trọn gói (gồm VAT 8%)',value:'3217648886',ref:'Mail Wings 03/12',date:'03/12/2026',note:''},{key:'Mốc bàn giao',value:'24/01/2027',ref:'Tiến độ RV01',date:'04/12/2026',note:''}],
+   floorPlan:[['NT02','7','27/11/2026','14/12/2026'],['NT02','6','11/12/2026','20/12/2026'],['NT03','7','01/12/2026','16/12/2026'],['NT03','6','14/12/2026','23/12/2026'],['NT04','7','15/12/2026','02/01/2027'],['NT04','6','21/12/2026','10/01/2027'],['NT06','7','04/01/2027','10/01/2027'],['NT06','6','11/01/2027','17/01/2027']].map(([stage,floor,start,end])=>({stage,floor,start,end,source:'Phương án 13/12',note:''})),
+   diary:[{id:'NK001',date:'28/11/2026',kind:'Thang máy',floor:'',content:'Thang máy kẹt, chậm vận chuyển vật tư',lost:'Chậm vận chuyển buổi sáng',by:'Giám sát',at:'',source:'Zalo'},{id:'NK002',date:'05/12/2026',kind:'Điện, nước',floor:'06+07',content:'BQL cúp điện 14h–18h',lost:'4 giờ',by:'Giám sát',at:'',source:'Zalo'}],
+   stepDone:[],steps:[]};
+  E.todo.push({id:'VC21',task:'Nghiệm thu che khuất T7 (ống, dây trong vách và trên trần)',owner:'Giám sát Wings + 2NT',since:'13/12/2026',due:'16/12/2026',related:'',status:'Mở',note:'',kind:'Nghiệm thu che khuất',floor:'7',blocks:'NT04'},
+   {id:'VC22',task:'Chốt màu gỗ, quầy lễ tân, bàn',owner:'Wings (anh Hậu)',since:'02/12/2026',due:'16/12/2026',related:'',status:'Mở',note:'',kind:'Wings chốt',floor:'',blocks:'NT09'},
+   {id:'VC23',task:'Chốt kích thước cửa, vách kính',owner:'Wings (Duy)',since:'13/12/2026',due:'18/12/2026',related:'',status:'Mở',note:'',kind:'Wings chốt',floor:'',blocks:'NT06'});
   return{DEMO:S,WT0607:E};}
 let DB;try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!DB)DB=seed();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
@@ -53,6 +59,9 @@ const SERVER={
    case 'reportSave':r=reportSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'reportVerify':r=reportVerify(S,a,{...u,roles:[u.role]},actor);break;
    case 'todoSave':r=todoSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'stepTplSave':r=stepTplSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'floorPlanSave':r=floorPlanSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'diarySave':r=diarySave(S,a,{...u,roles:[u.role]},actor);break;
    case 'photoAdd':{const uu={...u,roles:[u.role]},e=photoCheck(S,a,uu);if(e){r=e;break;}const fs=a.photos.map(p=>{const t='t'+Math.random().toString(36).slice(2),f='f'+Math.random().toString(36).slice(2);IMG[t]=p.thumb;IMG[f]=p.full;return{thumbId:t,fullId:f,w:p.w,h:p.h};});r=photoAddRows(S,a,fs,uu,actor);break;}
    case 'photoEdit':r=photoEdit(S,a,{...u,roles:[u.role]},actor);break;
    case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;

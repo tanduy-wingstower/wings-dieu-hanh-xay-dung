@@ -63,7 +63,7 @@ function currentUser_(){
     if(email===owner){appendRows_('ThanhVien',[{email:email,name:'Chủ đầu tư',role:'cdt',scope:'',active:'TRUE',note:'Tạo tự động lần đầu'}]);rows=readTable_('ThanhVien');}
   }
   var r=rows.filter(function(x){return String(x.email).toLowerCase()===email&&String(x.active).toUpperCase()!=='FALSE';})[0];
-  if(!r)return{ok:false,email:email};
+  if(!r)return{ok:true,email:email,name:email,role:'xem',roles:['xem'],scope:'',isAdmin:false,viewer:true}; // ai có link: chỉ xem
   // Cột role có thể ghi nhiều vai trò, ví dụ "qlda+gs": vai trò đầu là vai trò chính (quyền xem, duyệt…), các vai trò sau cộng thêm quyền riêng.
   var roles=String(r.role||'qlda').split(/[+,;\s]+/).filter(String);
   return{ok:true,email:email,name:r.name||email,role:roles[0],roles:roles,scope:r.scope||'',isAdmin:roles.indexOf('cdt')>=0||roles.indexOf('admin')>=0};
@@ -107,6 +107,8 @@ function replaceProjectRows_(n,pid,objs){
 }
 function getSetting_(k){var r=readTable_('CaiDat').filter(function(x){return x.key===k;})[0];return r?r.value:'';}
 function setSetting_(k,v){var rows=readTable_('CaiDat').filter(function(x){return x.key!==k;});rows.push({key:k,value:v});dirty_('CaiDat');var sh=sheet_('CaiDat'),last=sh.getLastRow();if(last>1)sh.getRange(2,1,last-1,2).clearContent();sh.getRange(2,1,rows.length,2).setValues(rows.map(function(r){return[r.key,r.value];}));}
+function writeAll_(n,objs){dirty_(n);var hd=TABLES[n],sh=sheet_(n),last=sh.getLastRow();if(last>1)sh.getRange(2,1,last-1,hd.length).clearContent();
+  if(objs.length)sh.getRange(2,1,objs.length,hd.length).setNumberFormat('@').setValues(objs.map(function(o){return hd.map(function(k){return o[k]==null?'':o[k];});}));}
 function bool_(x){return String(x).toUpperCase()==='TRUE'||x===true||x===1||x==='1';}
 function pair_(a,b){return a===''||a==null?null:[Number(a),Number(b)];}
 
@@ -219,7 +221,9 @@ function bootstrap(pid){
   var projects=readTable_('DuAn').map(function(p){return{id:p.id,name:p.name,isDemo:bool_(p.isDemo)};});
   pid=pid||(projects.filter(function(p){return !p.isDemo;})[0]||projects[0]||{}).id;
   var S=loadState_(pid);
-  return{code:200,user:{email:u.email,name:u.name,role:u.role,roles:u.roles,scope:u.scope,isAdmin:u.isAdmin,roleName:u.roles.map(function(x){return ROLES[x]||x;}).join(' + ')},projects:projects,pid:pid,state:viewFor_(S,u)};
+  var out={code:200,user:{email:u.email,name:u.name,role:u.role,roles:u.roles,scope:u.scope,isAdmin:u.isAdmin,viewer:!!u.viewer,roleName:u.roles.map(function(x){return ROLES[x]||x;}).join(' + ')},projects:projects,pid:pid,state:viewFor_(S,u)};
+  if(u.isAdmin)out.members=readTable_('ThanhVien').map(function(r){return{email:String(r.email),name:String(r.name||''),role:String(r.role||''),scope:String(r.scope||''),active:String(r.active).toUpperCase()!=='FALSE',note:String(r.note||'')};});
+  return out;
 }
 
 /* Chốt số tuần: lần mở app đầu tiên mỗi tuần ghi thêm một bộ số vào ChotTuan (không chặn nếu hệ thống đang bận ghi). */
@@ -231,7 +235,13 @@ function snapWeekly_(pid){if(!pid)return false;var S=loadState_(pid);if(!snapDue
 /* ---------- ghi: mọi thao tác chạy trong khóa, kiểm quyền ở máy chủ ---------- */
 function api(action,pid,args){
   var u=currentUser_();if(!u.ok)return{code:401,msg:'Chưa đăng nhập hoặc chưa được cấp quyền.'};
+  if(u.viewer)return{code:403,msg:'Bạn chỉ có quyền xem. Liên hệ quản trị để được cấp quyền sửa.'};
   args=args||{};
+  if(action==='memberSave'){if(!u.isAdmin)return{code:403,msg:'Chỉ Quản trị hoặc Chủ đầu tư sửa danh sách quyền.'};
+    var mr=memberCheck(readTable_('ThanhVien'),args.rows,u.email);if(mr.code!==200)return mr;
+    var lk=LockService.getScriptLock();try{lk.waitLock(30000);}catch(e){return{code:409,msg:'Hệ thống đang bận ghi, thử lại sau vài giây.'};}
+    try{writeAll_('ThanhVien',mr.rows);}finally{lk.releaseLock();}
+    var ob=bootstrap(pid);ob.result={code:200,msg:'Đã lưu '+mr.rows.length+' tài khoản.'};return ob;}
   var lock=LockService.getScriptLock();
   try{lock.waitLock(30000);}catch(e){return{code:409,msg:'Hệ thống đang bận ghi, thử lại sau vài giây.'};}
   try{

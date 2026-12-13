@@ -15,7 +15,7 @@ var PHASES=['Chuẩn bị đầu tư','Pháp lý','Thiết kế','Dự toán & �
 var FLOORS=['G','T2','T3','T4','T5'],TRADES=['Nội thất','Thiết kế','Hoàn thiện','Cơ điện'];
 var NA={'G|Cơ điện':1,'T2|Hoàn thiện':1,'T5|Nội thất':1};
 var UNREVIEWED={'T4':1,'T3|Hoàn thiện':1};
-var ROLES={cdt:'Chủ đầu tư / lãnh đạo',qlda:'Ban QLDA',tk:'Thiết kế',nt:'Nhà thầu',gs:'Giám sát / QA',mh:'Mua hàng',qs:'QS / Kế toán',hq:'Đơn vị vận hành (HQ)',admin:'Quản trị'};
+var ROLES={cdt:'Chủ đầu tư / lãnh đạo',qlda:'Ban QLDA',tk:'Thiết kế',nt:'Nhà thầu',gs:'Giám sát / QA',mh:'Mua hàng',qs:'QS / Kế toán',hq:'Đơn vị vận hành (HQ)',admin:'Quản trị',xem:'Người xem'};
 
 function SEED(){return{
  project:{id:'DEMO',code:'DEMO',name:'Gói hoàn thiện (dữ liệu minh họa)',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:true,phaseCurrent:8},
@@ -749,3 +749,24 @@ function lineMark(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']
   return{code:200,msg:'Đã ghi '+out.length+' dòng. '+objs.join(', ')+'.'};}
 LOGIC_FUNCS.push(linesOf,lineStages,lineWins,linePlan,lineAct,linePlanObj,lineSpread,setObjAct,syncLineActs,lineMark);
 LOGIC_CONSTS.LINE_FIELDS=LINE_FIELDS;LOGIC_CONSTS.LINE_STAGES=LINE_STAGES;
+
+/* ---------- Cài đặt quyền (14/12): ai có link chỉ xem; danh sách email + quyền do Quản trị sửa ---------- */
+var ROLE_ORDER=['cdt','qlda','gs','qs','mh','tk','nt','hq','admin'];
+function memberCheck(old,rows,me){
+  if(!Array.isArray(rows)||!rows.length)return{code:422,msg:'Danh sách trống.'};
+  var seen={},out=[],prev={};(old||[]).forEach(function(r){prev[String(r.email).toLowerCase()]=r;});
+  for(var i=0;i<rows.length;i++){var r=rows[i]||{},em=String(r.email||'').trim().toLowerCase();
+    if(!em&&!(r.roles||[]).length)continue;
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return{code:422,msg:'Email không hợp lệ: '+(em||'(trống)')};
+    if(seen[em])return{code:422,msg:'Email bị trùng: '+em};seen[em]=1;
+    var rl=ROLE_ORDER.filter(function(k){return(r.roles||[]).indexOf(k)>=0;});
+    if(!rl.length)return{code:422,msg:'Chưa chọn quyền nào cho '+em+'.'};
+    var p=prev[em]||{},sc=String(r.scope!=null?r.scope:(p.scope||''));
+    if(rl[0]==='nt'&&!sc)sc=TRADES.join(',');
+    out.push({email:em,name:String(r.name||p.name||'').trim(),role:rl.join('+'),scope:sc,active:r.active===false?'FALSE':'TRUE',note:String(p.note||r.note||'')});}
+  var adm=function(x){return x.active==='TRUE'&&/(^|\+)(cdt|admin)(\+|$)/.test(x.role);};
+  if(!out.some(adm))return{code:422,msg:'Phải còn ít nhất một tài khoản Quản trị hoặc Chủ đầu tư.'};
+  var mine=out.filter(function(x){return x.email===String(me||'').toLowerCase();})[0];
+  if(me&&!(mine&&adm(mine)))return{code:422,msg:'Không thể tự bỏ quyền Quản trị của chính mình.'};
+  return{code:200,rows:out};}
+LOGIC_FUNCS.push(memberCheck);LOGIC_CONSTS.ROLE_ORDER=ROLE_ORDER;

@@ -2,8 +2,8 @@
 /* Wings Tower · Điều hành xây dựng · phần giao diện (chạy trong trình duyệt).
    Hàm nghiệp vụ (progress, resolve, canSee, …) được máy chủ nhúng từ Logic.gs nên trình duyệt và máy chủ dùng chung một mã. */
 const $=id=>document.getElementById(id);
-let S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',stage='',lastFocus=null,wBackup=null;
-const views=[['dash','Dashboard'],['overview','Điều hành'],['site','Báo cáo công trường'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['alerts','Cảnh báo'],['matrix','Ma trận'],['tests','Kiểm thử']];
+let MEMBERS=[],S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',stage='',lastFocus=null,wBackup=null;
+const views=[['dash','Dashboard'],['overview','Điều hành'],['site','Báo cáo công trường'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['alerts','Cảnh báo'],['matrix','Ma trận'],['settings','Cài đặt'],['tests','Kiểm thử']];
 const labels=['Tổng quan','Sửa đổi','Đang lựa chọn','Đặt hàng','Nghiệm thu & bằng chứng'];
 const titles=['Tiến độ từng hạng mục','Lịch sử điều chỉnh','So sánh phương án','Vật liệu và giao hàng','Đối chiếu hồ sơ'];
 const heads=['Hạng mục|Thi công|Đặt hàng|Nghiệm thu|Sửa gần nhất','Hạng mục|Ngày sửa|Mức độ|Trước → Sau|Tác động|Trạng thái','Hạng mục|Phương án A|Phương án B|Khuyến nghị|Hạn · người duyệt','Hạng mục|Vật liệu hiện hành|Đơn hàng|Đã nhận|Cần tại công trường|Theo dõi','Hạng mục|Thi công|Nghiệm thu|Hồ sơ|Bằng chứng'];
@@ -68,7 +68,7 @@ function busy(on,text){$('busy').classList.toggle('hidden',!on);if(text)$('busyT
 function toast(html){$('toast').innerHTML=html;$('toast').classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').classList.add('hidden'),6000);}
 function applyBoot(b){
   if(!b||b.code!==200){showFatal(b&&b.msg||'Không tải được dữ liệu.');return false;}
-  S=b.state;U=b.user;PID=b.pid;PROJECTS=b.projects;
+  S=b.state;U=b.user;PID=b.pid;PROJECTS=b.projects;MEMBERS=b.members||[];
   S.objects.forEach(o=>{o.act=Number(o.act)||0;o.plan=Number(o.plan)||0;});
   return true;
 }
@@ -108,8 +108,8 @@ function setupChrome(){
   $('addObj').classList.toggle('hidden',!has('qlda','cdt','admin'));
 }
 function renderViews(){
-  if(view==='tests'&&!U.isAdmin)view='overview';
-  const vs=views.filter(([k])=>!(k==='cost'&&!showPrice())&&k!=='tests'&&k!=='matrix');
+  if((view==='tests'||view==='settings')&&!U.isAdmin)view='overview';
+  const vs=views.filter(([k])=>!(k==='cost'&&!showPrice())&&k!=='tests'&&k!=='matrix'&&!(k==='settings'&&!U.isAdmin));
   $('views').innerHTML=vs.map(([k,l])=>'<button class="btn '+(view===k?'active':'')+'" data-view="'+k+'">'+h(l)+'</button>').join('');
   views.forEach(([k])=>$('v-'+k).classList.toggle('hidden',view!==k));}
 
@@ -233,7 +233,7 @@ function render(){
   $('title').textContent=titles[mode]+' · '+rows.length;
   $('tbl').innerHTML='<thead><tr>'+(EM?'Hạng mục|Thi công / kế hoạch|Giai đoạn':heads[mode]).split('|').map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="6" style="white-space:normal">'+emptyMsg()+'</td></tr>')+'</tbody>';
   $('foot').innerHTML=U.isAdmin?'<button class="lnk" data-view="tests" style="color:#5d7480">Kiểm thử hệ thống</button>':'';
-  if(view==='matrix')renderMatrix();if(view==='gantt'){renderGantt();renderPlanEdit();}if(view==='cost'){renderCost();renderBoq();}if(view==='alerts')renderAlerts();if(view==='dash')renderDash();
+  if(view==='matrix')renderMatrix();if(view==='gantt'){renderGantt();renderPlanEdit();}if(view==='cost'){renderCost();renderBoq();}if(view==='settings')renderSettings();if(view==='alerts')renderAlerts();if(view==='dash')renderDash();
   if($('panel').open){if($('panel').dataset.pdec)openDec($('panel').dataset.pdec,lastFocus,true);else if($('panel').dataset.pobj)openObj($('panel').dataset.pobj,lastFocus,true);}
   markFilters();
 }
@@ -883,4 +883,22 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-xby],[data
   else if(t.id==='xClr'){['xQ','xTr','xSt','xGd'].forEach(i=>$(i).value='');xSEL=null;}
   const X=xPrep();if(d.xby||d.xz||d.xopen!=null||d.xg)xGantt(X);else if(d.xday)xBoard(X);else if(d.xo){xMap(X);xTable(X);$('xTb').scrollIntoView({behavior:'smooth',block:'nearest'});}else{xMap(X);xTable(X);}});
 ['xQ','xTr','xSt','xGd'].forEach(i=>document.addEventListener('input',e=>{if(e.target&&e.target.id===i&&S)xTable(xPrep());}));
+
+/* ---------- Cài đặt quyền: email + tick quyền (chỉ Quản trị / Chủ đầu tư) ---------- */
+const SET_ROLES=[['cdt','Chủ đầu tư'],['qlda','Ban QLDA'],['gs','Giám sát'],['qs','QS / Kế toán'],['mh','Mua hàng'],['tk','Thiết kế'],['nt','Nhà thầu'],['hq','IWG (HQ)'],['admin','Quản trị']];
+let SET_ROWS=null;
+function setRowsFrom(){return MEMBERS.map(m=>({email:m.email,name:m.name,roles:String(m.role).split(/[+,;\s]+/).filter(String),scope:m.scope,active:m.active}));}
+function renderSettings(){if(!U||!U.isAdmin)return;if(!SET_ROWS)SET_ROWS=setRowsFrom();
+  $('setTbl').innerHTML='<thead><tr><th>Email</th><th>Tên</th>'+SET_ROLES.map(([k,l])=>'<th class="c">'+h(l)+'</th>').join('')+'<th class="c">Đang dùng</th></tr></thead><tbody>'+
+    SET_ROWS.map((r,i)=>'<tr'+(r.active?'':' style="opacity:.55"')+'><td><input class="setin" data-si="'+i+'" data-sk="email" value="'+h(r.email)+'" placeholder="ten@gmail.com" style="min-width:190px"></td><td><input class="setin" data-si="'+i+'" data-sk="name" value="'+h(r.name)+'" style="min-width:110px"></td>'+
+      SET_ROLES.map(([k,l])=>'<td class="c"><input type="checkbox" aria-label="'+h(l)+'" data-si="'+i+'" data-sr="'+k+'"'+(r.roles.includes(k)?' checked':'')+'></td>').join('')+
+      '<td class="c"><input type="checkbox" aria-label="Đang dùng" data-si="'+i+'" data-sa="1"'+(r.active?' checked':'')+'></td></tr>').join('')+'</tbody>';}
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.si==null||!SET_ROWS)return;const r=SET_ROWS[+t.dataset.si];if(!r)return;
+  if(t.dataset.sk)r[t.dataset.sk]=t.value;else if(t.dataset.sr){r.roles=r.roles.filter(x=>x!==t.dataset.sr);if(t.checked)r.roles.push(t.dataset.sr);}else if(t.dataset.sa){r.active=t.checked;renderSettings();}
+  $('setMsg').textContent='';});
+document.addEventListener('click',async e=>{const t=e.target.closest('#setAdd,#setSave,#setUndo');if(!t)return;
+  if(t.id==='setAdd'){SET_ROWS.push({email:'',name:'',roles:[],scope:'',active:true});renderSettings();const ins=document.querySelectorAll('#setTbl input[data-sk="email"]');ins[ins.length-1].focus();return;}
+  if(t.id==='setUndo'){SET_ROWS=setRowsFrom();renderSettings();$('setMsg').textContent='';return;}
+  const r=await act('memberSave',{rows:SET_ROWS.map(x=>({email:x.email,name:x.name,roles:x.roles,scope:x.scope,active:x.active}))},'Đang lưu quyền…');
+  const m=$('setMsg');if(r.code===200){SET_ROWS=setRowsFrom();view='settings';render();$('setMsg').className='msg ok';$('setMsg').textContent=r.msg||'Đã lưu.';}else{m.className='msg err';m.textContent=r.msg||'Chưa lưu được.';}});
 </script>

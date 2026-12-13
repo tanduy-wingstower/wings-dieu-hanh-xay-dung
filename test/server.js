@@ -20,12 +20,13 @@ ok(post({key,token:g.__mint('owner@vi-du.vn','app-khac'),fn:'whoami'}).code===40
 as('owner@vi-du.vn');let page=ui.doGet();ok(page.name==='Index','Chủ Sheet mở được giao diện');
 ok(Object.keys(g.__sheets).includes('ThanhVien')&&!g.__sheets.Sheet1,'Tự tạo các tab dữ liệu');
 // 3. Người lạ
-as('la@ngoai.vn');ok(ui.doGet().name==='Denied','Email không có trong ThanhVien → trang từ chối');
+as('la@ngoai.vn');{const v=ui.bootstrap(null);ok(ui.doGet().name!=='Denied'&&v.code===200&&v.user.role==='xem'&&!v.members,'Email ngoài danh sách → vào được với quyền chỉ xem');
+ ok(ui.api('addObject',v.pid,{code:'X',name:'X'}).code===403&&ui.api('memberSave',v.pid,{rows:[]}).code===403,'Người xem không sửa được gì (403)');}
 // 4. Thêm thành viên vào Sheet
 const tv=g.__sheets.ThanhVien;const hd=tv.rows[0];const add=(o)=>tv.rows.push(hd.map(k=>o[k]??''));
 add({email:'qlda@vi-du.vn',name:'Ban QLDA',role:'qlda',active:'TRUE'});add({email:'nt@2nt.vn',name:'2NT Cơ điện',role:'nt',scope:'Cơ điện',active:'TRUE'});
 add({email:'gs@vi-du.vn',name:'Giám sát',role:'gs',active:'TRUE'});add({email:'duy@vi-du.vn',name:'Duy',role:'qlda+gs',active:'TRUE'});add({email:'nghi@2nt.vn',name:'Đã nghỉ',role:'nt',active:'FALSE'});
-as('nghi@2nt.vn');ok(ui.doGet().name==='Denied','Thành viên active=FALSE bị từ chối');
+as('nghi@2nt.vn');ok(ui.bootstrap(null).user.role==='xem','Thành viên bỏ tick "Đang dùng" → chỉ còn quyền xem');
 // 5. Nạp DEMO
 as('owner@vi-du.vn');vm.runInContext('seedDemo',data)({email:'owner@vi-du.vn'});ok(ui.api('seedDemo','DEMO',{}).result?.code!==200,'App không còn lệnh nạp dữ liệu minh họa');let r=ui.bootstrap('DEMO');if(r.code!==200)console.log(JSON.stringify(r).slice(0,300));ok(r.code===200&&r.state.objects.length===5,'Nạp dữ liệu minh họa');
 let p=vm.runInContext('progress',data)(r.state);ok(p.act===70&&p.plan===78,'Đọc lại từ Sheet: tiến độ 70/78');
@@ -107,6 +108,13 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  const k=ui.api('inspSave','WT0607',{date:'11/12/2026',floor:'7',grp:'Vách thạch cao',seq:'1',title:'Layout vách T7'}),ph=ui.api('findSave','WT0607',{kt:k.result.id,content:'Lệch trục',loc:'C-4'});
  ui.api('findSave','WT0607',{id:ph.result.id,status:'Đóng'});const c=ui.api('inspClose','WT0607',{id:k.result.id,result:'Đạt'});
  ok(c.result.code===200&&g.__sheets.KiemTra.rows.length===2&&g.__sheets.PhatHien.rows.length===2&&c.state.insp[0].status==='Đóng'&&c.state.insp[0].seq==='1'&&c.state.finds.every(x=>x.status==='Đóng')&&c.state.objects.find(x=>x.id===ov.id).act===30,'Phiếu kiểm tra + phát hiện ghi vào KiemTra/PhatHien; kết luận đạt → bước Định vị 100% (vách 30%)');}
+// 11b. Cài đặt quyền
+{as('owner@vi-du.vn');const b=ui.bootstrap(null);ok(Array.isArray(b.members)&&b.members.length>0,'Quản trị thấy danh sách quyền');
+ const rows=b.members.map(m=>({email:m.email,name:m.name,roles:m.role.split('+'),active:m.active}));
+ ok(ui.api('memberSave',b.pid,{rows:rows.map(r=>r.email==='owner@vi-du.vn'?Object.assign({},r,{roles:['qlda']}):r)}).code===422,'Không tự bỏ quyền Quản trị của mình');
+ const n=ui.api('memberSave',b.pid,{rows:rows.concat([{email:'Moi@Vi-Du.vn',name:'Người mới',roles:['gs','qlda'],active:true}])});
+ ok(n.code===200&&n.members.some(m=>m.email==='moi@vi-du.vn'&&m.role==='qlda+gs'),'Thêm email + tick quyền → lưu ThanhVien (vai trò xếp theo thứ tự)');
+ as('moi@vi-du.vn');ok(ui.bootstrap(null).user.role==='qlda','Tài khoản mới vào với quyền đã tick');as('owner@vi-du.vn');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

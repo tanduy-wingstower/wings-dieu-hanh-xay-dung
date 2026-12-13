@@ -132,4 +132,14 @@ chk(b6.code===200&&g2.a&&g2.a.join()==='31,48'&&ctx.stageAccept(S,{id:'NT02',end
  const k=S.insp[0];
  chk(p1.code===200&&S.photos[0].kt==='KT001'&&S.photos[0].floor==='6'&&c2.code===200&&k.status==='Đóng'&&k.result==='Đạt có điều chỉnh'&&ctx.stepRow(S,'a','1').pct==='100'&&!ctx.stepRow(S,'b','1')&&S.objects[0].act===5&&!ctx.stepsOf(S,S.objects[0])[1].blocked.length,'Ảnh sau khi sửa gắn vào phát hiện; kết luận → phiếu đóng, "Đạt có điều chỉnh", bước Định vị T6 = 100% (vách 5%), mở khóa bước Khung');
  chk(ctx.inspClose(S,{id:'KT001',result:'Đạt'},gs,'GS').code===409&&ctx.findSave(S,{kt:'KT001',content:'y'},gs,'GS').code===409,'Phiếu đã đóng không sửa được');}
+// Dashboard: đo theo giá trị / m² / số phòng, mốc phòng, chốt số tuần (dữ liệu dạng thật 13/12)
+{const chk=(c,m)=>{console.log((c?"ĐẠT ":"LỖI ")+m);if(!c)fail++;};const st=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/state-1312.json"),"utf8"));const S=st;
+ const g=ctx.dashMeasure(S,'gt','all');chk(g.act===3.2&&g.plan===16.7&&g.acc===3.3,'Dashboard giá trị BOQ khớp số Điều hành (3,2% / 16,7% / 3,3%)');
+ const m=ctx.dashMeasure(S,'m2','all'),p=ctx.dashMeasure(S,'phong','6');chk(m.total===530&&m.done===0&&p.total===20&&p.act===0,'Đo theo m² (530 m²) và số phòng tầng 6 (20 phòng)');
+ const c=ctx.dashCurve(S,'gt','all');chk(c.length===55&&c[c.length-1][1]===100,'Đường kế hoạch 55 ngày, kết thúc 100%');
+ const gs={email:'g',role:'gs',roles:['gs']},hq={email:'i',role:'hq',roles:['hq']},id=S.rooms.find(r=>r.floor==='6').id;
+ chk(ctx.roomMark(S,{id,m:'ms1',date:'13/12/2026'},hq,'IWG').code===403&&ctx.roomMark(S,{id,m:'ms1',date:'20/12/2026'},gs,'GS').code===422,'Mốc phòng: IWG không ghi được, ngày tương lai bị chặn');
+ const r1=ctx.roomMark(S,{id,m:'ms1',date:'13/12/2026'},gs,'GS');chk(r1.code===200&&ctx.roomPct(S.rooms.find(r=>r.id===id))===20,'Đánh dấu Khung vách xong → phòng 20%');
+ S.snaps=[];chk(ctx.snapDue(S)&&ctx.snapRows(S).length===9,'Chốt số tuần: 3 cách đo × (cả dự án + 2 tầng)');
+ S.snaps=[{date:'06/12/2026'}];chk(ctx.snapDue(S),'Tuần mới (13/12, tuần trước chốt 06/12) cần chốt');S.snaps=[{date:'08/12/2026'}];chk(!ctx.snapDue(S),'Đã chốt trong tuần thì không chốt lại');}
 process.exit(fail?1:0);

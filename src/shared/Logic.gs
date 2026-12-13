@@ -672,3 +672,42 @@ function inspAlerts(S){var A=[];inspList(S).forEach(function(k){k.finds.forEach(
   if(k.status!=='Đóng'&&k.result==='Không đạt')A.push({rule:'Kiểm tra không đạt, chờ kiểm lại',target:k.id,sev:'Cao',text:k.id+' · '+k.title,owner:'Giám sát + 2NT'});});return A;}
 LOGIC_FUNCS.push(nextId,inspObjs,findBlocking,inspBlocking,inspSave,findSave,inspClose,inspList,inspAlerts);
 LOGIC_CONSTS.INSP_FIELDS=INSP_FIELDS;LOGIC_CONSTS.FIND_FIELDS=FIND_FIELDS;LOGIC_CONSTS.INSP_RESULTS=INSP_RESULTS;LOGIC_CONSTS.FIND_KINDS=FIND_KINDS;LOGIC_CONSTS.FIND_STATUS=FIND_STATUS;
+
+/* ---------- Dashboard (13/12): đo khối lượng theo giá trị BOQ, theo m², theo số phòng; mốc từng phòng; chốt số mỗi tuần ---------- */
+/* Mỗi phòng/khu vực (tab Phong) có 7 mốc; cột ms1…ms7 ghi ngày xong. Trọng số mốc cộng 100. Mốc gắn với giai đoạn để lấy lịch kế hoạch theo tầng. */
+var ROOM_MS=[['ms1','Khung vách, trần','NT02',20],['ms2','Đóng mặt 2, bả, sơn lót','NT04',20],['ms3','Cửa, kính','NT06',10],['ms4','Sàn thảm, vinyl','NT07',10],['ms5','Điện, đèn, điều hòa','NT08',15],['ms6','Nội thất, decal','NT09',15],['ms7','Hoàn thiện, bàn giao','NT10',10]];
+var ROOM_FIELDS=['id','floor','name','m2','kind','ms1','ms2','ms3','ms4','ms5','ms6','ms7','note'];
+function roomDone(r,k){return!!dmy(r[k]);}
+function roomPct(r){return ROOM_MS.reduce(function(a,m){return a+(roomDone(r,m[0])?m[3]:0);},0);}
+function dayDate(S,d){var st=dmy(S.project&&S.project.ganttStart);if(!st)return'';var x=new Date(st.getTime());x.setDate(x.getDate()+Number(d)-1);return('0'+x.getDate()).slice(-2)+'/'+('0'+(x.getMonth()+1)).slice(-2)+'/'+x.getFullYear();}
+function sAt(S,day){var o={};Object.keys(S).forEach(function(k){o[k]=S[k];});o.asOf=dayDate(S,day)+' 12:00';return o;}
+function frac(w,day){return w?Math.max(0,Math.min(1,(day-w[0]+1)/(w[1]-w[0]+1))):0;}
+function roomPlan(S,r,day){return ROOM_MS.reduce(function(a,m){return a+m[3]*frac(stageWin(S,m[2],r.floor),day);},0);}
+function roomsOf(S,fl,onlyRooms){return(S.rooms||[]).filter(function(r){return(!fl||fl==='all'||String(Number(r.floor))===String(fl))&&(!onlyRooms||r.kind==='Phòng');});}
+/* metric: gt = giá trị BOQ, m2 = diện tích, phong = số phòng. Trả về % kế hoạch, thực hiện, nghiệm thu (gt) và phần đã xong. */
+function dashMeasure(S,metric,fl){var sc=schedStatus(S),day=sc?sc.day:0;
+  if(metric==='m2'||metric==='phong'){var R=roomsOf(S,fl,metric==='phong'),wt=function(r){return metric==='m2'?Number(r.m2)||0:1;},W=R.reduce(function(a,r){return a+wt(r);},0);
+    if(!W)return{metric:metric,plan:0,act:0,acc:null,done:0,total:0,empty:true};
+    var done=R.filter(function(r){return roomPct(r)>=100;});
+    return{metric:metric,plan:Math.round(R.reduce(function(a,r){return a+wt(r)*roomPlan(S,r,day);},0)/W*10)/10,act:Math.round(R.reduce(function(a,r){return a+wt(r)*roomPct(r);},0)/W*10)/10,acc:null,
+      done:Math.round(done.reduce(function(a,r){return a+wt(r);},0)*10)/10,total:Math.round(W*10)/10};}
+  var xs=(S.objects||[]).filter(function(o){return o.w>0&&(!fl||fl==='all'||String(Number(o.floor))===String(fl));}),V=xs.reduce(function(a,o){return a+o.w;},0);
+  if(!V)return{metric:'gt',plan:0,act:0,acc:0,empty:true};
+  return{metric:'gt',plan:Math.round(xs.reduce(function(a,o){return a+o.w*planAuto(S,o);},0)/V*10)/10,act:Math.round(xs.reduce(function(a,o){return a+o.w*Math.min(100,Number(o.act)||0);},0)/V*10)/10,
+    acc:Math.round(xs.reduce(function(a,o){return a+o.w*acceptedPct(S,o);},0)/V*10)/10,share:V};}
+/* Đường kế hoạch lũy kế theo ngày (từ ngày nhận mặt bằng đến ngày kết thúc hợp đồng). */
+function dashCurve(S,metric,fl){var sc=schedStatus(S);if(!sc)return[];var out=[];for(var d=sc.start;d<=sc.start+sc.total-1;d++)out.push([d,dashMeasure(sAt(S,d),metric,fl).plan]);return out;}
+/* Chốt số mỗi tuần (tab ChotTuan): lần mở app đầu tiên trong tuần (thứ Hai–Chủ nhật) ghi một bộ số cho mọi cách đo và mọi tầng. */
+function weekKey(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getTime();}
+function snapDue(S){var now=dmy(S.asOf);if(!now||!schedStatus(S))return false;var k=weekKey(now);return!(S.snaps||[]).some(function(r){var d=dmy(r.date);return d&&weekKey(d)===k;});}
+function snapRows(S){var date=String(S.asOf).slice(0,10),out=[];['gt','m2','phong'].forEach(function(m){['all'].concat(projFloors(S)).forEach(function(f){var x=dashMeasure(S,m,f);if(x.empty)return;
+  out.push({date:date,metric:m,floor:f,plan:x.plan,act:x.act,acc:x.acc==null?'':x.acc,done:x.done==null?'':x.done,total:x.total==null?'':x.total});});});return out;}
+function roomMark(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']))return{code:403,msg:'Chỉ Giám sát, Ban QLDA hoặc Chủ đầu tư đánh dấu mốc phòng.'};
+  var r=(S.rooms||[]).filter(function(x){return x.id===a.id;})[0];if(!r)return{code:404,msg:'Không tìm thấy phòng.'};
+  var m=ROOM_MS.filter(function(x){return x[0]===a.m;})[0];if(!m)return{code:422,msg:'Mốc không hợp lệ.'};
+  var k=m[0],d=String(a.date||'').trim();
+  if(d){var x=dmy(d),now=dmy(S.asOf);if(!x)return{code:422,msg:'Nhập ngày dạng dd/mm/yyyy.'};if(now&&x>now)return{code:422,msg:'Ngày không được sau hôm nay.'};d=('0'+x.getDate()).slice(-2)+'/'+('0'+(x.getMonth()+1)).slice(-2)+'/'+x.getFullYear();}
+  var before=r[k]||'';r[k]=d;audit(S,'',actor,'Tiến độ phòng',r.name+' tầng '+r.floor+' · '+m[1]+': '+(d?'xong '+d:'bỏ đánh dấu'+(before?' (trước '+before+')':'')));
+  return{code:200,msg:d?'Đã ghi '+r.name+' · '+m[1]+' xong ngày '+d+'.':'Đã bỏ đánh dấu '+r.name+' · '+m[1]+'.'};}
+LOGIC_FUNCS.push(roomDone,roomPct,dayDate,sAt,frac,roomPlan,roomsOf,dashMeasure,dashCurve,weekKey,snapDue,snapRows,roomMark);
+LOGIC_CONSTS.ROOM_MS=ROOM_MS;LOGIC_CONSTS.ROOM_FIELDS=ROOM_FIELDS;

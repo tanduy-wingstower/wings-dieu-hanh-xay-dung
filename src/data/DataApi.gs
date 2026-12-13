@@ -19,7 +19,7 @@ function doPost(e){
     var a=req.args||[];
     switch(req.fn){
       case 'whoami':var u=currentUser_();out={code:200,ok:u.ok,email:u.email,name:u.name,role:u.role,aud:who.aud};break;
-      case 'bootstrap':out=bootstrap(a[0]);break;
+      case 'bootstrap':out=bootstrap(a[0]);if(out.code===200){try{if(snapWeekly_(out.pid))out=bootstrap(out.pid);}catch(e){}}break;
       case 'api':out=api(a[0],a[1],a[2]);break;
       case 'fileGet':out=fileGet_(a[0],a[1]);break;
       case 'photoGet':out=photoGet_(a[0],a[1],a[2]);break;

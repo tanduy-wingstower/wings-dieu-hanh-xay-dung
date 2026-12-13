@@ -195,6 +195,46 @@ td .tag{white-space:nowrap}
 #logTbl td{white-space:normal}#logTbl td:nth-child(1){white-space:nowrap;width:92px}#logTbl td:nth-child(2){width:150px}#logTbl td:nth-child(3){min-width:300px}
 #logTbl td:nth-child(4){width:120px}#logTbl td:nth-child(5),#logTbl td:nth-child(6){width:110px}#logTbl td:last-child{width:190px}
 #todoTbl td{white-space:normal}#todoTbl td:nth-child(1){white-space:nowrap;width:60px}#todoTbl td:nth-child(2){min-width:300px}#todoTbl td:nth-child(3),#todoTbl td:nth-child(4){width:110px}
+/* Dashboard biểu đồ */
+#v-dash{--plan:#c9d3d7;--act:#257de0;--acc:#0e3d7e;--warn:#e09a00;--bad:#dc3c3d;--grid:#e7ecee;--mute:#5d7480;--t1:#257de0;--t2:#f47230}
+#v-dash section{padding:16px 18px}#v-dash h2{font-size:16px;margin:0 0 12px}
+.dbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.dseg{display:inline-flex;border:1px solid #dae3e6;border-radius:10px;overflow:hidden;background:#fff}
+.dseg button{font:inherit;color:inherit;background:none;border:0;padding:0 16px;min-height:42px;cursor:pointer;border-radius:0}.dseg button.on{background:#103646;color:#fff}
+.dhero{display:grid;grid-template-columns:minmax(0,1.3fr) repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.dhero{grid-template-columns:repeat(2,minmax(0,1fr))}.dhero .big{grid-column:1/-1}}
+.dt{background:#fff;border:1px solid #dae3e6;border-radius:12px;padding:14px 16px}
+.dt span{display:block;font-size:13px;color:#5d7480}.dt strong{display:block;font-size:28px;line-height:1.15;margin:4px 0}.dt em{font-style:normal;font-size:13px;color:#5d7480}
+.dt.big{background:#103646;color:#fff;border:0}.dt.big span,.dt.big em{color:#c0dadd}.dt.big strong{font-size:38px}
+.dmeter{position:relative;height:10px;border-radius:5px;background:#ffffff26;margin:10px 0 6px;overflow:hidden}.dmeter i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.dg{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:14px}
+.dg>section{grid-column:span 12;margin:0}.dg>.c6{grid-column:span 6}.dg>.c4{grid-column:span 4}.dg>.c8{grid-column:span 8}
+@media(max-width:900px){.dg>.c6,.dg>.c4,.dg>.c8{grid-column:span 12}}
+.dc{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.dc.good{background:#0aac231f;color:#006c10}.dc.warn{background:#fbb3152b;color:#7a5300}.dc.bad{background:#dc3c3d1f;color:#b02223}.dc.idle{background:#e7ecee;color:#5d7480}
+#v-dash svg{display:block;width:100%;overflow:visible}#v-dash svg text{fill:#5d7480;font-size:12px}
+.dlg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#5d7480;margin:8px 0 0}.dlg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.drs{display:grid;gap:10px}
+.dr{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;gap:12px;align-items:center}
+.dr .lb{font-size:14px;line-height:1.3}.dr .lb small{display:block;color:#5d7480;font-size:12px}
+.dr .vv{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.dr{grid-template-columns:minmax(0,1fr) 6.5em}.dr .dtr{grid-column:1/-1;grid-row:2}}
+.dtr{position:relative;height:18px;background:#e7ecee;border-radius:4px}
+.dtr .p{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(135deg,#c9d3d7 0 4px,transparent 4px 8px);border-radius:4px}
+.dtr .a{position:absolute;inset:3px auto 3px 0;background:#257de0;border-radius:3px}.dtr .c{position:absolute;inset:3px auto 3px 0;background:#0e3d7e;border-radius:3px}
+.dtr .m{position:absolute;top:-3px;bottom:-3px;width:2px;background:#173340}
+.dgn .g{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:10px;align-items:center;min-height:30px}
+.dgn .lane{position:relative;height:26px;border-bottom:1px solid #e7ecee}
+.dgn .lane i{position:absolute;height:9px;border-radius:3px}.dgn .lane i.f0{top:3px;background:#257de0}.dgn .lane i.f1{top:14px;background:#f47230}
+.dgn .today{position:absolute;top:0;bottom:0;width:2px;background:#dc3c3d;z-index:2}
+.dax{position:relative;height:18px;font-size:12px;color:#5d7480}.dax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.dmoney{position:relative;height:34px;border-radius:6px;background:#e7ecee;display:flex;gap:2px;overflow:hidden}.dmoney i{display:block;height:100%}
+.dms{position:relative;height:40px;font-size:12px;color:#5d7480}.dms span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap;text-align:center}.dms span:before{content:"";display:block;width:2px;height:10px;background:#173340;margin:0 auto 2px}
+.dsb{display:flex;gap:2px;height:22px;border-radius:4px;overflow:hidden}.dsb i{display:block;height:100%}
+.drm table{table-layout:fixed;min-width:980px}.drm td.rms{text-align:center;padding:6px 4px}.drm td.rms button{font:inherit;font-size:12px;min-height:34px;width:100%;border-radius:6px;border:1px dashed #c9d3d7;background:none;color:#5d7480;cursor:pointer}
+.drm td.rms button.on{background:#0e3d7e;border:0;color:#fff}.drm td.rms button.due{border-color:#e09a00}.drm td.rms button:disabled{cursor:default}
+.drm th.rms{text-align:center;font-size:12px;line-height:1.25}.drm th:first-child{width:200px}.drm th:nth-child(2),.drm th:last-child{width:56px}
+#dtip{position:fixed;pointer-events:none;z-index:99;background:#0c2b38;color:#fff;font-size:13px;padding:8px 10px;border-radius:8px;max-width:300px;opacity:0;transition:opacity .1s;box-shadow:0 4px 14px #0003}#dtip b{display:block}
 </style>
 </head>
 <body>
@@ -235,6 +275,25 @@ td .tag{white-space:nowrap}
     <div class="scroll"><table id="tbl"></table></div>
   </section>
   <footer id="foot"></footer>
+</main>
+
+<main id="v-dash" class="hidden">
+  <div class="dbar"><div class="dseg" id="dFl"></div><div class="dseg" id="dMt"></div></div>
+  <div class="dhero" id="dHero"></div>
+  <div class="dg">
+    <section><h2 id="dSTitle"></h2><svg id="dCurve" height="280"></svg><div class="dlg" id="dCurveLg"></div></section>
+    <section class="c8"><h2 id="dStTitle"></h2><div class="drs" id="dStages"></div><div class="dlg"><span><i style="background:repeating-linear-gradient(135deg,#c9d3d7 0 4px,transparent 4px 8px)"></i>Kế hoạch đến hôm nay</span><span><i style="background:#257de0"></i>Thực hiện</span><span><i style="background:#0e3d7e"></i>Đã nghiệm thu / đã xong</span></div></section>
+    <section class="c4"><h2 id="dSvTitle"></h2><div class="drs" id="dSval"></div></section>
+    <section><h2>Lịch thi công theo tầng</h2><div class="dgn" id="dGantt"></div><div class="dlg" id="dGanttLg"></div></section>
+    <section class="c6"><h2>Giá trị BOQ theo tầng và nhóm việc</h2><div class="drs" id="dFt"></div></section>
+    <section class="c6"><h2>Hợp đồng và thanh toán</h2><div id="dMoney"></div></section>
+    <section class="c6"><h2>Việc chờ theo người đang nợ</h2><div class="drs" id="dTodo"></div><div class="dlg"><span><i style="background:#dc3c3d"></i>Quá hạn</span><span><i style="background:#e09a00"></i>Hạn trong 7 ngày</span><span><i style="background:#257de0"></i>Còn hạn</span><span><i style="background:#c9d3d7"></i>Chưa có hạn</span></div></section>
+    <section class="c6"><h2>Hạn chốt sắp tới</h2><div class="scroll" id="dGates"></div></section>
+    <section class="c6"><h2>Sổ thay đổi theo tuần</h2><svg id="dLogw" height="200"></svg><div class="dlg"><span><i style="background:#0e3d7e"></i>Đã chốt</span><span><i style="background:#e09a00"></i>Còn chờ</span></div></section>
+    <section class="c6"><h2 id="dLagTitle"></h2><div class="drs" id="dLag"></div></section>
+    <section class="drm"><h2>Tiến độ từng phòng</h2><div class="scroll" id="dRooms"></div></section>
+  </div>
+  <div id="dtip"></div>
 </main>
 
 <main id="v-matrix" class="hidden">

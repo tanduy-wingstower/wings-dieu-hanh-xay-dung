@@ -134,7 +134,16 @@ chk(b6.code===200&&g2.a&&g2.a.join()==='31,48'&&ctx.stageAccept(S,{id:'NT02',end
  chk(ctx.inspClose(S,{id:'KT001',result:'Đạt'},gs,'GS').code===409&&ctx.findSave(S,{kt:'KT001',content:'y'},gs,'GS').code===409,'Phiếu đã đóng không sửa được');}
 // Dashboard: đo theo giá trị / m² / số phòng, mốc phòng, chốt số tuần (dữ liệu dạng thật 13/12)
 {const chk=(c,m)=>{console.log((c?"ĐẠT ":"LỖI ")+m);if(!c)fail++;};const st=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/state-1312.json"),"utf8"));const S=st;
- const g=ctx.dashMeasure(S,'gt','all');chk(g.act===3.2&&g.plan===16.7&&g.acc===3.3,'Dashboard giá trị BOQ khớp số Điều hành (3,2% / 16,7% / 3,3%)');
+ const L0=S.lines;S.lines=[];const g=ctx.dashMeasure(S,'gt','all');chk(g.act===3.2&&g.plan===16.7&&g.acc===3.3,'Dashboard giá trị BOQ khớp số Điều hành khi chưa có dòng BOQ (3,2% / 16,7% / 3,3%)');S.lines=L0;
+ ctx.syncLineActs(S);const o1=S.objects.find(o=>o.id==='o1'),o8=S.objects.find(o=>o.id==='o8');
+ chk(S.lines.length===225&&Math.round(S.lines.reduce((a,l)=>a+l.val,0))===2979304525,'225 dòng BOQ, tổng 2.979.304.525 đ trước VAT');
+ chk(o1.act===24.1&&o8.act===23.8,'% hạng mục = bình quân % dòng theo giá trị (T6 sàn 24,1% vì đục sàn xong; T7 vách giữ 23,8%)');
+ const gl=ctx.dashMeasure(S,'gt','all');chk(gl.plan>0&&gl.plan<100&&gl.act>3.2,'Dashboard theo dòng BOQ: kế hoạch '+gl.plan+'%, thực hiện '+gl.act+'%');
+ {const gs={email:'g',role:'gs',roles:['gs']},hq={email:'i',role:'hq',roles:['hq']},l=S.lines.find(x=>x.obj==='o2');
+  chk(ctx.lineMark(S,{rows:[{id:l.id,act:50}]},hq,'IWG').code===403&&ctx.lineMark(S,{rows:[{id:l.id,act:120}]},gs,'GS').code===422&&ctx.lineMark(S,{rows:[{id:'X',act:1}]},gs,'GS').code===404,'Nhập % dòng: IWG bị chặn, >100% và dòng không có bị chặn');
+  const r=ctx.lineMark(S,{rows:[{id:l.id,act:'50'}]},gs,'GS'),o2=S.objects.find(o=>o.id==='o2');chk(r.code===200&&o2.act===Math.round(l.val*50/S.lines.filter(x=>x.obj==='o2').reduce((a,x)=>a+x.val,0)*10)/10&&l.by==='GS','Nhập 50% một dòng → % hạng mục tính lại theo giá trị ('+o2.act+'%)');
+  ctx.setObjAct(S,o2,40,'GS');const V=S.lines.filter(x=>x.obj==='o2');chk(Math.abs(o2.act-40)<0.2&&V.every(x=>x.act>=0&&x.act<=100),'Báo cáo % cả hạng mục (40%) được chia xuống các dòng, tổng khớp ('+o2.act+'%)');
+  const w=ctx.lineWins(S,S.lines.find(x=>x.stages==='NT02,NT04'));chk(w.length===2,'Dòng thuộc 2 giai đoạn có 2 khoảng thời gian');}
  const m=ctx.dashMeasure(S,'m2','all'),p=ctx.dashMeasure(S,'phong','6');chk(m.total===530&&m.done===0&&p.total===20&&p.act===0,'Đo theo m² (530 m²) và số phòng tầng 6 (20 phòng)');
  const c=ctx.dashCurve(S,'gt','all');chk(c.length===55&&c[c.length-1][1]===100,'Đường kế hoạch 55 ngày, kết thúc 100%');
  const gs={email:'g',role:'gs',roles:['gs']},hq={email:'i',role:'hq',roles:['hq']},id=S.rooms.find(r=>r.floor==='6').id;

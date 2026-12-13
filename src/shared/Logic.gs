@@ -436,7 +436,7 @@ function stageShares(o){var s=stagesOf(o),m=s.filter(function(x){return x!=='NT1
   var out={};m.forEach(function(x,i){out[x]=P?P[i]:90/m.length;});out.NT10=10;return out;}
 function acceptedPct(S,o){var sh=stepShares(S,o)||stageShares(o),f=floorsOf(o.floor)[0]||'';return Math.round(Object.keys(sh).reduce(function(a,id){return a+(floorAcc(S,id,f)?sh[id]:0);},0)*1000)/1000;}
 /* Kế hoạch tự tính: theo lịch từng giai đoạn của hạng mục, tuyến tính trong khoảng ngày (khi tab DoiTuong không có cột plan). */
-function planAuto(S,o){var sc=schedStatus(S);if(!sc)return 0;var sp=stepPlan(S,o);if(sp!=null)return sp;var sh=stageShares(o),G=S.gantt||[];
+function planAuto(S,o){var sc=schedStatus(S);if(!sc)return 0;var lp=linePlanObj(S,o,sc.day);if(lp!=null)return lp;var sp=stepPlan(S,o);if(sp!=null)return sp;var sh=stageShares(o),G=S.gantt||[];
   return Math.round(Object.keys(sh).reduce(function(a,id){var g=G.filter(function(x){return x.id===id;})[0];if(!g||!g.c)return a;
     var f=Math.max(0,Math.min(1,(sc.day-g.c[0]+1)/(g.c[1]-g.c[0]+1)));return a+sh[id]*f;},0)*10)/10;}
 /* Khối lượng nghiệm thu lũy kế toàn gói, theo trọng số giá trị BOQ; mốc thanh toán đợt 2 = 80%. */
@@ -468,7 +468,7 @@ function reportVerify(S,a,u,actor){
   var ok=a.ok===true||a.ok==='true';if(!ok&&!String(a.note||'').trim())return{code:422,msg:'Trả lại báo cáo cần ghi lý do.',fields:['note']};
   r.status=ok?'Đã xác nhận':'Trả lại';r.verifiedBy=actor;r.verifiedAt=S.asOf;r.note=String(a.note||'');
   var o=r.obj?(S.objects||[]).filter(function(x){return x.id===r.obj;})[0]:null,msg2='';
-  if(ok&&o&&r.pct!==''&&!r.steps){var before=Number(o.act)||0;o.act=Math.min(100,Number(r.pct));msg2=' · '+o.code+' '+before+'% → '+o.act+'%';}
+  if(ok&&o&&r.pct!==''&&!r.steps){var before=Number(o.act)||0;setObjAct(S,o,r.pct,actor);msg2=' · '+o.code+' '+before+'% → '+o.act+'%';}
   if(ok&&r.steps){var ch=applySteps(S,r,actor);if(ch.length)msg2=' · '+ch.join(', ');}
   audit(S,r.obj,actor,'Báo cáo công trường',(ok?'Xác nhận ':'Trả lại ')+r.id+msg2+(a.note?' · '+a.note:''));
   return{code:200,msg:(ok?'Đã xác nhận ':'Đã trả lại ')+r.id+msg2+'.'};}
@@ -584,7 +584,7 @@ function checkSteps(S,u,list){for(var i=0;i<list.length;i++){var x=list[i],o=(S.
 function applySteps(S,r,actor){var list=parseSteps(r.steps)||[],touched={};S.stepDone=S.stepDone||[];
   list.forEach(function(x){var row=stepRow(S,x.obj,x.seq);if(!row){row={obj:x.obj,seq:String(x.seq)};S.stepDone.push(row);}
     row.pct=String(Number(x.pct));row.date=r.date;row.by=actor;row.report=r.id;touched[x.obj]=1;});
-  var out=[];Object.keys(touched).forEach(function(id){var o=(S.objects||[]).filter(function(y){return y.id===id;})[0];if(!o)return;var b=Number(o.act)||0;o.act=stepAct(S,o);out.push(o.code+' '+b+'% → '+o.act+'%');});return out;}
+  var out=[];Object.keys(touched).forEach(function(id){var o=(S.objects||[]).filter(function(y){return y.id===id;})[0];if(!o||linesOf(S,o).length)return;var b=Number(o.act)||0;o.act=stepAct(S,o);out.push(o.code+' '+b+'% → '+o.act+'%');});return out;}
 function stepName(S,obj,seq){var o=(S.objects||[]).filter(function(y){return y.id===obj;})[0];var L=o?stepsOf(S,o):null;var s=L?L.filter(function(x){return x.seq===String(seq);})[0]:null;return(o?o.code:obj)+' · '+(s?s.step:'bước '+seq);}
 function stepTplSave(S,a,u,actor){if(!hasRole(u,['cdt','qlda','admin']))return{code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA sửa trọng số bước.'};
   var rows=(a&&a.rows)||[];if(!rows.length)return{code:422,msg:'Không có dòng nào.'};var sum={};
@@ -592,7 +592,7 @@ function stepTplSave(S,a,u,actor){if(!hasRole(u,['cdt','qlda','admin']))return{c
     if(['lead','days'].some(function(k){return r[k]!==''&&r[k]!=null&&(isNaN(Number(r[k]))||Number(r[k])<0);}))return{code:422,msg:'Số ngày không hợp lệ ở '+r.grp+' · '+r.step+'.'};sum[r.grp]=(sum[r.grp]||0)+w;}
   var bad=Object.keys(sum).filter(function(k){return Math.abs(sum[k]-100)>0.01;});if(bad.length)return{code:422,msg:'Tổng trọng số mỗi nhóm phải bằng 100: '+bad.map(function(k){return k+' = '+Math.round(sum[k]*10)/10;}).join(', ')+'.'};
   S.steps=rows.map(function(r){var o={};STEP_FIELDS.forEach(function(k){o[k]=r[k]==null?'':String(r[k]);});return o;});
-  (S.objects||[]).forEach(function(o){var v=stepAct(S,o);if(v!=null&&(S.stepDone||[]).some(function(d){return d.obj===o.id;}))o.act=v;});
+  (S.objects||[]).forEach(function(o){var v=stepAct(S,o);if(v!=null&&!linesOf(S,o).length&&(S.stepDone||[]).some(function(d){return d.obj===o.id;}))o.act=v;});
   audit(S,'',actor,'Sửa đổi','Sửa trọng số bước công việc ('+rows.length+' dòng)');return{code:200,msg:'Đã lưu trọng số bước. % các hạng mục đã tính lại.'};}
 function floorPlanSave(S,a,u,actor){if(!hasRole(u,['cdt','qlda','gs','admin']))return{code:403,msg:'Chỉ Chủ đầu tư, Ban QLDA hoặc Giám sát sửa lịch theo tầng.'};
   var rows=(a&&a.rows)||[];for(var i=0;i<rows.length;i++){var r=rows[i];if(!r.start&&!r.end)continue;var x=dmy(r.start),y=dmy(r.end);
@@ -600,7 +600,7 @@ function floorPlanSave(S,a,u,actor){if(!hasRole(u,['cdt','qlda','gs','admin']))r
   var src=String(a.source||'').trim();
   S.floorPlan=rows.filter(function(r){return r.start&&r.end;}).map(function(r){var old=(S.floorPlan||[]).filter(function(x){return x.stage===r.stage&&String(Number(x.floor))===String(Number(r.floor));})[0];
     var same=old&&old.start===r.start&&old.end===r.end;return{stage:r.stage,floor:String(r.floor),start:r.start,end:r.end,source:same?old.source:(src||'Sửa trên app '+S.asOf.slice(0,10)),note:r.note!=null?String(r.note):(old?old.note:'')};});
-  (S.objects||[]).forEach(function(o){var v=stepAct(S,o);if(v!=null&&(S.stepDone||[]).some(function(d){return d.obj===o.id;}))o.act=v;});
+  (S.objects||[]).forEach(function(o){var v=stepAct(S,o);if(v!=null&&!linesOf(S,o).length&&(S.stepDone||[]).some(function(d){return d.obj===o.id;}))o.act=v;});
   audit(S,'',actor,'Sửa đổi','Sửa lịch theo tầng'+(src?' · '+src:''));return{code:200,msg:'Đã lưu lịch theo tầng.'};}
 function diarySave(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']))return{code:403,msg:'Chỉ Giám sát, Ban QLDA hoặc Chủ đầu tư ghi nhật ký công trường.'};
   var d=dmy(a.date),now=dmy(S.asOf);if(!d)return{code:422,msg:'Nhập ngày dạng dd/mm/yyyy.',fields:['date']};if(now&&d>now)return{code:422,msg:'Ngày không được sau hôm nay.'};
@@ -660,7 +660,7 @@ function inspClose(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin'
   k.status='Đóng';var out=[];F.forEach(function(r){if(r.status!=='Đóng'){r.status='Đóng';r.closedBy=actor;r.closedAt=S.asOf;if(r.td&&!r.note)r.note='Theo dõi tiếp tại '+r.td;}});
   if(k.grp&&k.seq){S.stepDone=S.stepDone||[];inspObjs(S,k).forEach(function(o){var L=stepsOf(S,o)||[],st=L.filter(function(x){return x.seq===k.seq;})[0];if(!st||st.na)return;
     var row=stepRow(S,o.id,k.seq);if(!row){row={obj:o.id,seq:k.seq};S.stepDone.push(row);}row.pct='100';row.date=k.date;row.by=actor;row.report=k.id;
-    var b=Number(o.act)||0;o.act=stepAct(S,o);out.push(o.code+' '+b+'% → '+o.act+'%');});}
+    if(linesOf(S,o).length)return;var b=Number(o.act)||0;o.act=stepAct(S,o);out.push(o.code+' '+b+'% → '+o.act+'%');});}
   audit(S,'',actor,'Kiểm tra hiện trường','Kết luận '+k.id+': '+k.result+(out.length?' · '+out.join(', '):''));
   return{code:200,msg:'Đã đóng '+k.id+' ('+k.result+')'+(out.length?' · '+out.join(', '):'')+'.'};}
 function inspList(S){var now=dmy(S.asOf);return(S.insp||[]).map(function(k){var F=(S.finds||[]).filter(function(r){return r.kt===k.id;}).map(function(r){var d=dmy(r.due);
@@ -711,3 +711,41 @@ function roomMark(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']
   return{code:200,msg:d?'Đã ghi '+r.name+' · '+m[1]+' xong ngày '+d+'.':'Đã bỏ đánh dấu '+r.name+' · '+m[1]+'.'};}
 LOGIC_FUNCS.push(roomDone,roomPct,dayDate,sAt,frac,roomPlan,roomsOf,dashMeasure,dashCurve,weekKey,snapDue,snapRows,roomMark);
 LOGIC_CONSTS.ROOM_MS=ROOM_MS;LOGIC_CONSTS.ROOM_FIELDS=ROOM_FIELDS;
+
+/* ---------- Dòng BOQ (13/12): mỗi hạng mục gồm nhiều dòng BOQ; Giám sát nhập % từng dòng, % hạng mục = bình quân theo giá trị ---------- */
+var LINE_FIELDS=['id','obj','floor','trade','grp','no','name','room','unit','qty','val','stages','act','date','by','note'];
+var LINE_STAGES=['NT01','NT02','NT03','NT04','NT05','NT06','NT07','NT08','NT09','NT10'];
+function linesOf(S,o){var id=typeof o==='string'?o:o.id;return(S.lines||[]).filter(function(l){return l.obj===id;});}
+function lineStages(l){return String(l.stages||'').split(/[,+; ]+/).filter(String);}
+function lineWins(S,l){var fl=l.floor;return lineStages(l).map(function(s){if(s==='ALL'){var W=LINE_STAGES.map(function(g){return stageWin(S,g,fl);}).filter(Boolean);
+    return W.length?[Math.min.apply(null,W.map(function(w){return w[0];})),Math.max.apply(null,W.map(function(w){return w[1];}))]:null;}return stageWin(S,s,fl);}).filter(Boolean);}
+function linePlan(S,l,day){var W=lineWins(S,l),n=W.reduce(function(a,w){return a+w[1]-w[0]+1;},0);if(!n)return 0;
+  return Math.min(100,W.reduce(function(a,w){return a+Math.max(0,Math.min(day,w[1])-w[0]+1);},0)/n*100);}
+function lineAct(S,o){var L=linesOf(S,o);if(!L.length)return null;var V=L.reduce(function(a,l){return a+(Number(l.val)||0);},0);if(!V)return null;
+  return Math.round(L.reduce(function(a,l){return a+(Number(l.val)||0)*Math.min(100,Number(l.act)||0);},0)/V*10)/10;}
+function linePlanObj(S,o,day){var L=linesOf(S,o),V=L.reduce(function(a,l){return a+(Number(l.val)||0);},0);if(!V)return null;
+  return Math.round(L.reduce(function(a,l){return a+(Number(l.val)||0)*linePlan(S,l,day);},0)/V*10)/10;}
+/* Chia % lũy kế của cả hạng mục xuống các dòng: theo phần kế hoạch đến hôm nay, dòng nào vượt 100% thì phần dư chuyển sang dòng bắt đầu sớm hơn. */
+function lineSpread(S,o,v,actor){var L=linesOf(S,o);if(!L.length)return false;var sc=schedStatus(S),day=sc?sc.day:0;
+  var V=L.reduce(function(a,l){return a+(Number(l.val)||0);},0);if(!V)return false;var need=V*Math.max(0,Math.min(100,Number(v)||0))/100;
+  var P=L.map(function(l){return linePlan(S,l,day);}),pv=L.reduce(function(a,l,i){return a+(Number(l.val)||0)*P[i]/100;},0);
+  var A=L.map(function(l,i){return pv>0?Math.min(100,P[i]*need/pv):0;}),got=L.reduce(function(a,l,i){return a+(Number(l.val)||0)*A[i]/100;},0);
+  var ord=L.map(function(l,i){var W=lineWins(S,l);return[i,W.length?Math.min.apply(null,W.map(function(w){return w[0];})):999];}).sort(function(a,b){return a[1]-b[1];});
+  ord.forEach(function(x){var i=x[0],val=Number(L[i].val)||0;if(got>=need-1||!val)return;var add=Math.min(100-A[i],(need-got)/val*100);A[i]+=add;got+=add*val/100;});
+  L.forEach(function(l,i){l.act=String(Math.round(A[i]*10)/10);l.date=String(S.asOf).slice(0,10);l.by=actor||l.by;});return true;}
+/* Đặt % hạng mục: có dòng BOQ thì chia xuống dòng rồi tính lại. */
+function setObjAct(S,o,v,actor){if(lineSpread(S,o,v,actor))o.act=lineAct(S,o);else o.act=Math.min(100,Number(v)||0);return o.act;}
+function syncLineActs(S){(S.objects||[]).forEach(function(o){var v=lineAct(S,o);if(v!=null)o.act=v;});}
+function lineMark(S,a,u,actor){a=a||{};if(!hasRole(u,['gs','qlda','cdt','admin']))return{code:403,msg:'Chỉ Giám sát, Ban QLDA hoặc Chủ đầu tư nhập % dòng việc.'};
+  var rows=a.rows||[];if(!rows.length)return{code:422,msg:'Chưa có dòng nào.'};var touched={},out=[];
+  for(var i=0;i<rows.length;i++){var x=rows[i],l=(S.lines||[]).filter(function(y){return y.id===x.id;})[0];if(!l)return{code:404,msg:'Không tìm thấy dòng '+x.id+'.'};
+    var o=(S.objects||[]).filter(function(y){return y.id===l.obj;})[0];if(!o||!canSee(u,o))return{code:403,msg:'Dòng '+l.name+' ngoài phạm vi được giao.'};
+    var p=Number(String(x.act).replace(',','.'));if(String(x.act).trim()===''||isNaN(p)||p<0||p>100)return{code:422,msg:'% của "'+l.name+'" phải từ 0 đến 100.'};}
+  rows.forEach(function(x){var l=(S.lines||[]).filter(function(y){return y.id===x.id;})[0],p=Math.round(Number(String(x.act).replace(',','.'))*10)/10,b=Number(l.act)||0;if(p===b)return;
+    l.act=String(p);l.date=String(S.asOf).slice(0,10);l.by=actor;touched[l.obj]=1;out.push('T'+l.floor+' '+l.name+' '+b+'% → '+p+'%');});
+  if(!out.length)return{code:200,msg:'Không có thay đổi.'};
+  var objs=Object.keys(touched).map(function(id){var o=(S.objects||[]).filter(function(y){return y.id===id;})[0],b=Number(o.act)||0;o.act=lineAct(S,o);return o.code+' '+b+'% → '+o.act+'%';});
+  audit(S,Object.keys(touched).length===1?Object.keys(touched)[0]:'',actor,'Tiến độ dòng việc',out.join('; ')+' · '+objs.join(', '));
+  return{code:200,msg:'Đã ghi '+out.length+' dòng. '+objs.join(', ')+'.'};}
+LOGIC_FUNCS.push(linesOf,lineStages,lineWins,linePlan,lineAct,linePlanObj,lineSpread,setObjAct,syncLineActs,lineMark);
+LOGIC_CONSTS.LINE_FIELDS=LINE_FIELDS;LOGIC_CONSTS.LINE_STAGES=LINE_STAGES;

@@ -36,6 +36,7 @@ var TABLES={
   KiemTra:['projectId','id','date','floor','area','grp','seq','title','people','result','note','by','at','status'],
   PhatHien:['projectId','id','kt','loc','content','kind','owner','due','status','td','closedBy','closedAt','note'],
   Phong:['projectId','id','floor','name','m2','kind','ms1','ms2','ms3','ms4','ms5','ms6','ms7','note'],
+  DongBOQ:['projectId','id','obj','floor','trade','grp','no','name','room','unit','qty','val','stages','act','date','by','note'],
   ChotTuan:['projectId','date','metric','floor','plan','act','acc','done','total'],
   CaiDat:['key','value']
 };
@@ -71,7 +72,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v')==='8')return; // tăng số khi thêm bảng mới
+  if(props.getProperty('setup_v')==='9')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -89,7 +90,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    dirty_();props.setProperty('setup_v','8');
+    dirty_();props.setProperty('setup_v','9');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){var ss=db_();if(!_SH[n]){var x=ss.getSheetByName(n);if(!x)return null;_SH[n]=x;}return _SH[n];}
@@ -142,6 +143,8 @@ function loadState_(pid){
   S.finds=by('PhatHien').map(function(r){delete r.projectId;return r;});
   S.rooms=by('Phong').map(function(r){delete r.projectId;r.floor=String(r.floor);r.m2=Number(String(r.m2).replace(',','.'))||0;return r;});
   S.snaps=by('ChotTuan').map(function(r){delete r.projectId;['plan','act','acc','done','total'].forEach(function(k){r[k]=r[k]===''||r[k]==null?null:Number(r[k]);});r.floor=String(r.floor);return r;});
+  S.lines=by('DongBOQ').map(function(r){delete r.projectId;r.floor=String(r.floor);r.val=Number(r.val)||0;r.act=r.act===''||r.act==null?0:Number(String(r.act).replace(',','.'))||0;return r;});
+  syncLineActs(S);
   return S;
 }
 function saveState_(pid,S,tables,email){
@@ -171,7 +174,8 @@ function saveState_(pid,S,tables,email){
     KiemTra:function(){return S.insp||[];},
     PhatHien:function(){return S.finds||[];},
     Phong:function(){return S.rooms||[];},
-    ChotTuan:function(){return S.snaps||[];}
+    ChotTuan:function(){return S.snaps||[];},
+    DongBOQ:function(){return S.lines||[];}
   };
   tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
@@ -204,6 +208,7 @@ function viewFor_(S,u){
   V.audit=V.audit.filter(function(a){return ids[a.obj];});
   V.files=V.files.filter(function(f){return ids[f.obj];});
   V.log=(V.log||[]).filter(function(r){return!r.obj||ids[r.obj];});
+  V.lines=(V.lines||[]).filter(function(l){return ids[l.obj];});
   V.reports=(V.reports||[]).filter(function(r){return!r.obj||ids[r.obj];});
   V.photos=(V.photos||[]).filter(function(p){return p.status!=='Ẩn'&&photoVisible(S,u,p);});
   if(!canSeePrice(u)){V.changes.forEach(function(c){c.cost=null;c.impact='Ẩn theo quyền';});V.costEvents=[];V.cost=[];V.contract=[];V.log.forEach(function(r){r.costImpact='Ẩn theo quyền';});}
@@ -246,13 +251,14 @@ function api(action,pid,args){
       case 'logSave':r=logSave(S,args,u,actor);tables=['SoThayDoi'];break;
       case 'stageAccept':r=stageAccept(S,args,u,actor);tables=['TienDo','NghiemThu'];break;
       case 'reportSave':r=reportSave(S,args,u,actor);tables=['BaoCao'];break;
-      case 'reportVerify':r=reportVerify(S,args,u,actor);tables=['BaoCao','DoiTuong','TienDoBuoc'];break;
+      case 'reportVerify':r=reportVerify(S,args,u,actor);tables=['BaoCao','DoiTuong','TienDoBuoc','DongBOQ'];break;
       case 'stepTplSave':r=stepTplSave(S,args,u,actor);tables=['BuocViec','DoiTuong'];break;
       case 'floorPlanSave':r=floorPlanSave(S,args,u,actor);tables=['KeHoach','DoiTuong'];break;
       case 'diarySave':r=diarySave(S,args,u,actor);tables=['NhatKyCT'];break;
       case 'inspSave':r=inspSave(S,args,u,actor);tables=['KiemTra'];break;
       case 'findSave':r=findSave(S,args,u,actor);tables=['PhatHien','SoThayDoi'];break;
       case 'inspClose':r=inspClose(S,args,u,actor);tables=['KiemTra','PhatHien','TienDoBuoc','DoiTuong'];break;
+      case 'lineMark':r=lineMark(S,args,u,actor);tables=['DongBOQ','DoiTuong'];break;
       case 'roomMark':r=roomMark(S,args,u,actor);tables=['Phong'];break;
       case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
       case 'photoAdd':r=photoAdd_(S,pid,u,args,actor);if(r.code===200)tables=['HinhAnh'];break;

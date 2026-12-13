@@ -212,6 +212,50 @@ td .tag{white-space:nowrap}
 @media(max-width:900px){.dg>.c6,.dg>.c4,.dg>.c8{grid-column:span 12}}
 .dc{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:20px;white-space:nowrap}
 .dc.good{background:#0aac231f;color:#006c10}.dc.warn{background:#fbb3152b;color:#7a5300}.dc.bad{background:#dc3c3d1f;color:#b02223}.dc.idle{background:#e7ecee;color:#5d7480}
+/* Dashboard v2: lịch từng ngày, việc theo ngày, bản đồ, bảng dòng việc */
+.xg{overflow:auto;max-height:720px;border:1px solid #dae3e6;border-radius:10px}
+.xg table{border-collapse:separate;border-spacing:0;font-size:13px;width:auto;min-width:0;table-layout:auto}
+.xg th,.xg td{padding:0;border:0;border-bottom:1px solid #e7ecee;vertical-align:middle;text-align:center;white-space:nowrap}
+.xg .lb{position:sticky;left:0;z-index:3;background:#fff;text-align:left;padding:4px 10px;min-width:270px;max-width:270px;border-right:1px solid #dae3e6;line-height:1.25;white-space:normal}
+.xg thead th{position:sticky;background:#fff;z-index:2;font-weight:500;color:#5d7480}
+.xg thead tr:nth-child(1) th{top:0}.xg thead tr:nth-child(2) th{top:25px}.xg thead tr:nth-child(3) th{top:47px}
+.xg thead th.lb{z-index:4;top:0}
+.xg .wk th{font-size:12px;color:#173340;font-weight:600;border-left:1px solid #dae3e6;text-align:left;padding:4px 6px;height:25px}
+.xg .dn th{font-size:12px;height:22px;font-variant-numeric:tabular-nums}.xg .wd th{font-size:11px;height:18px}
+.xg .sun{background:#f1f4f5}.xg .mon{border-left:1px solid #dae3e6}
+.xg th.now{background:#dc3c3d;color:#fff;font-weight:700}
+.xg td.c{position:relative;height:30px}.xg tr.sub td.c{height:24px}
+.xg td.now{box-shadow:inset 2px 0 0 #dc3c3d,inset -2px 0 0 #dc3c3d}
+.xg .xb{position:absolute;top:6px;bottom:6px;left:0;z-index:1}.xg tr.sub .xb{top:5px;bottom:5px}
+.xg .xb i{position:absolute;inset:0;border-radius:4px}
+.xg .xb .p{background:#dfe7ea;border:1px solid #c9d3d7}.xg .xb .a{inset:3px auto 3px 0;border-radius:3px}
+.xg .xb .late{background:repeating-linear-gradient(135deg,#dc3c3d 0 3px,transparent 3px 6px);border:1px solid #dc3c3d}
+.xg .xb b{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;white-space:nowrap;z-index:2;color:#173340}
+.xg tr.grp .lb{font-weight:600;cursor:pointer}.xg tr.grp .lb:before{content:"▸ ";color:#5d7480}.xg tr.grp.open .lb:before{content:"▾ "}
+.xg tr.sub .lb{padding-left:26px;font-size:12px}.xg .lb small{color:#5d7480;font-size:11px;display:block;font-weight:400}
+.xdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.xdays{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px}
+.xdays button{flex:none;font:inherit;font-size:12px;border:1px solid #dae3e6;background:#fff;color:inherit;border-radius:8px;padding:4px 8px;cursor:pointer;min-width:56px;line-height:1.25}
+.xdays button b{display:block;font-size:15px}.xdays button.on{background:#103646;color:#fff;border-color:#103646}.xdays button.sun{opacity:.65}
+.xboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:900px){.xboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.xcol{background:#f3f5f6;border-radius:10px;padding:10px}.xcol h3{font-size:14px;margin:0 0 8px;display:flex;justify-content:space-between}
+.xit{background:#fff;border:1px solid #dae3e6;border-left:4px solid #c9d3d7;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px;line-height:1.3}
+.xit small{display:block;color:#5d7480;font-size:12px}
+.xmap{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:900px){.xmap{grid-template-columns:1fr}}
+.xmap h3{font-size:15px;margin:0 0 6px}.xmap h4{font-size:12px;color:#5d7480;margin:10px 0 4px;font-weight:600}
+.xtiles{display:flex;flex-wrap:wrap;gap:3px}
+.xtiles div{min-height:64px;border-radius:6px;padding:6px 7px;font-size:12px;line-height:1.25;color:#fff;cursor:pointer;overflow:hidden}
+.xtiles div b{display:block;font-size:15px}.xtiles div.sel{outline:3px solid #173340;outline-offset:1px}
+.xs-done{background:#0a8a1f}.xs-ok{background:#257de0}.xs-warn{background:#c98a00}.xs-bad{background:#dc3c3d}.xs-soon{background:#5f7d89}.xs-wait{background:#c9d3d7;color:#173340!important}
+.xtb{max-height:680px;overflow:auto;border:1px solid #dae3e6;border-radius:10px}
+.xtb table{font-size:13px}.xtb thead th{position:sticky;top:0;background:#fff;z-index:1}.xtb td,.xtb th{padding:6px 8px}
+.xtb tr.h td{background:#f3f6f7;font-weight:600;cursor:pointer}.xtb tr.h td:first-child:before{content:"▸ ";color:#5d7480}.xtb tr.h.open td:first-child:before{content:"▾ "}
+.xtb tr.l td:first-child{padding-left:24px}.xtb td.n{text-align:right;white-space:nowrap}
+.xmini{position:relative;width:100px;height:12px;background:#e7ecee;border-radius:3px;display:inline-block;vertical-align:middle}
+.xmini .p{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(135deg,#c9d3d7 0 3px,transparent 3px 6px);border-radius:3px}.xmini .a{position:absolute;inset:2px auto 2px 0;border-radius:2px}
+.xin{font:inherit;font-size:14px;border:1px solid #dae3e6;border-radius:10px;padding:0 10px;min-height:42px;background:#fff;color:inherit}
+button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;border-radius:8px;padding:2px 8px;cursor:pointer}
+.xln td{padding:4px 6px;font-size:13px}.xln input{width:80px;min-height:34px;text-align:right}
 #v-dash svg{display:block;width:100%;overflow:visible}#v-dash svg text{fill:#5d7480;font-size:12px}
 .dlg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#5d7480;margin:8px 0 0}.dlg i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .drs{display:grid;gap:10px}
@@ -284,7 +328,11 @@ td .tag{white-space:nowrap}
     <section><h2 id="dSTitle"></h2><svg id="dCurve" height="280"></svg><div class="dlg" id="dCurveLg"></div></section>
     <section class="c8"><h2 id="dStTitle"></h2><div class="drs" id="dStages"></div><div class="dlg"><span><i style="background:repeating-linear-gradient(135deg,#c9d3d7 0 4px,transparent 4px 8px)"></i>Kế hoạch đến hôm nay</span><span><i style="background:#257de0"></i>Thực hiện</span><span><i style="background:#0e3d7e"></i>Đã nghiệm thu / đã xong</span></div></section>
     <section class="c4"><h2 id="dSvTitle"></h2><div class="drs" id="dSval"></div></section>
-    <section><h2>Lịch thi công theo tầng</h2><div class="dgn" id="dGantt"></div><div class="dlg" id="dGanttLg"></div></section>
+    <section><h2>Lịch thi công từng ngày</h2><div class="dbar" style="margin-top:0"><div class="dseg" id="xBy"></div><div class="dseg" id="xZoom"></div><div class="dseg" id="xOpen"><button data-xopen="1">Mở hết</button><button data-xopen="0">Thu gọn</button></div></div><div class="xg" id="xGantt"></div>
+      <div class="dlg"><span><i style="background:#dfe7ea;border:1px solid #c9d3d7"></i>Kế hoạch</span><span><i style="background:#257de0"></i>Thực hiện tầng 7</span><span><i style="background:#f47230"></i>Thực hiện tầng 6</span><span><i style="background:repeating-linear-gradient(135deg,#dc3c3d 0 3px,transparent 3px 6px);border:1px solid #dc3c3d"></i>Quá hạn chưa xong</span><span><i style="background:#dc3c3d;width:3px"></i>Hôm nay</span><span><i style="background:#f1f4f5;border:1px solid #dae3e6"></i>Chủ nhật</span></div></section>
+    <section><h2>Việc theo ngày</h2><div class="xdays" id="xDays"></div><div class="xboard" id="xBoard"></div></section>
+    <section><h2>Bản đồ hạng mục</h2><div class="dlg" style="margin:0 0 10px" id="xMapLg"></div><div class="xmap" id="xMap"></div></section>
+    <section><h2 id="xTbTitle">Toàn bộ dòng việc</h2><div class="dbar" style="margin-top:0"><input class="xin" id="xQ" placeholder="Tìm việc, khu vực…" style="width:220px"><select class="xin" id="xTr"><option value="">Mọi nhóm việc</option><option value="XD">Xây dựng · hoàn thiện</option><option value="ME">Cơ điện</option><option value="NT">Nội thất</option></select><select class="xin" id="xSt"></select><select class="xin" id="xGd"></select><button class="btn" id="xClr">Bỏ lọc</button></div><div class="xtb" id="xTb"></div></section>
     <section class="c6"><h2>Giá trị BOQ theo tầng và nhóm việc</h2><div class="drs" id="dFt"></div></section>
     <section class="c6"><h2>Hợp đồng và thanh toán</h2><div id="dMoney"></div></section>
     <section class="c6"><h2>Việc chờ theo người đang nợ</h2><div class="drs" id="dTodo"></div><div class="dlg"><span><i style="background:#dc3c3d"></i>Quá hạn</span><span><i style="background:#e09a00"></i>Hạn trong 7 ngày</span><span><i style="background:#257de0"></i>Còn hạn</span><span><i style="background:#c9d3d7"></i>Chưa có hạn</span></div></section>

@@ -2,7 +2,7 @@
 /* Wings Tower · Điều hành xây dựng · phần giao diện (chạy trong trình duyệt).
    Hàm nghiệp vụ (progress, resolve, canSee, …) được máy chủ nhúng từ Logic.gs nên trình duyệt và máy chủ dùng chung một mã. */
 const $=id=>document.getElementById(id);
-let MEMBERS=[],S=null,U=null,PID=null,PROJECTS=[],mode=0,view='overview',scope='',stage='',lastFocus=null,wBackup=null;
+let MEMBERS=[],S=null,U=null,PID=null,PROJECTS=[],mode=0,view='dash',scope='',stage='',lastFocus=null,wBackup=null;
 const views=[['dash','Dashboard'],['overview','Điều hành'],['site','Báo cáo công trường'],['log','Sổ thay đổi & việc chờ'],['gantt','Tiến độ 10 giai đoạn'],['cost','Chi phí & thanh toán'],['alerts','Cảnh báo'],['matrix','Ma trận'],['settings','Cài đặt'],['tests','Kiểm thử']];
 const labels=['Tổng quan','Sửa đổi','Đang lựa chọn','Đặt hàng','Nghiệm thu & bằng chứng'];
 const titles=['Tiến độ từng hạng mục','Lịch sử điều chỉnh','So sánh phương án','Vật liệu và giao hàng','Đối chiếu hồ sơ'];
@@ -601,7 +601,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr
 $('panel').addEventListener('close',()=>{delete $('panel').dataset.pdec;delete $('panel').dataset.pobj;if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
 $('wdlg').addEventListener('close',()=>{if(wBackup){wBackup.forEach(([id,w])=>{const o=objOf(id);if(o)o.w=w;});wBackup=null;renderHero();}if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
 $('fdlg').addEventListener('close',()=>{if(lastFocus&&document.contains(lastFocus))lastFocus.focus();});
-load();
 (function(){const L=$('lb');let x0=null;
   L.addEventListener('click',async e=>{const t=e.target;
     if(t.closest('[data-lbx]')||t===L){L.close();return;}
@@ -909,4 +908,5 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#setAdd,#s
   if(t.id==='setUndo'){SET_ROWS=setRowsFrom();renderSettings();$('setMsg').textContent='';return;}
   const r=await act('memberSave',{rows:SET_ROWS.map(x=>({email:x.email,name:x.name,roles:x.roles,scope:x.scope,active:x.active}))},'Đang lưu quyền…');
   const m=$('setMsg');if(r.code===200){SET_ROWS=setRowsFrom();view='settings';render();$('setMsg').className='msg ok';$('setMsg').textContent=r.msg||'Đã lưu.';}else{m.className='msg err';m.textContent=r.msg||'Chưa lưu được.';}});
+load(); // gọi sau cùng: mọi biến của các màn đã khai báo
 </script>

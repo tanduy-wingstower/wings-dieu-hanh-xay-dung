@@ -10,7 +10,9 @@ const heads=['Hạng mục|Thi công|Đặt hàng|Nghiệm thu|Sửa gần nhấ
 const tag=(t,cls)=>'<span class="tag '+(cls||'')+'">'+h(t)+'</span>';
 const fmtPct=v=>(Math.round(v*10)/10).toLocaleString('vi-VN')+'%';
 const planOf=o=>Number(o.plan)>0?Number(o.plan):(typeof planAuto==='function'&&S&&!S.project.isDemo?planAuto(S,o):0);
-const bar=(a,p)=>'<b>'+h(fmtPct(a))+'</b> / '+h(fmtPct(p))+'<label class="track"><i style="width:'+Math.min(100,a)+'%"></i><em style="left:'+Math.min(100,p)+'%"></em></label>';
+const pctCls=(a,p)=>{a=Number(a)||0;p=Number(p)||0;return a>=p?'ok':p-a<=10?'warn':'bad';};
+const trk=(a,p)=>{a=Math.max(0,Math.min(100,Number(a)||0));p=Math.max(0,Math.min(100,Number(p)||0));return '<label class="track '+pctCls(a,p)+'"><s style="width:'+p+'%"></s><i style="width:'+a+'%"></i><em style="left:'+p+'%"></em></label>';};
+const bar=(a,p)=>'<b class="pc '+pctCls(a,p)+'">'+h(fmtPct(a))+'</b> / '+h(fmtPct(p))+trk(a,p);
 const objOf=id=>S.objects.find(o=>o.id===id);
 const nameCell=(o,sub)=>'<td><button class="name">'+h(o.name)+'</button><br><small>'+h(sub||o.code+' · '+o.area)+'</small></td>';
 const statusCls=s=>/Chờ|bổ sung|phát hành|Đang trình/.test(s)?'warn':/Từ chối/.test(s)?'grey':'';
@@ -142,11 +144,11 @@ function renderHero(){
   const sc=(!p.ok||earlyMode())?schedStatus(S):null,gn=g=>g.name.replace(/^GĐ(\d+).*/,'GĐ$1');
   const vs=volumeStatus(S);
   if(sc)html+='<p style="margin:14px 0 6px"><strong style="font-size:30px">Ngày thi công '+sc.siteDay+'/'+sc.total+'</strong><br><small>Đã qua '+h(fmtPct(sc.pct))+' thời gian thi công'+(p.ok&&S.objects.some(o=>Number(o.act)>0)?' · thi công thực tế <b style="color:#fff">'+h(fmtPct(p.act))+'</b> / kế hoạch '+h(fmtPct(p.plan)):'')+'</small></p>'+
-   '<label class="track"><i style="width:'+sc.pct+'%;background:#76d8ce;opacity:.45"></i><em style="left:'+sc.pct+'%"></em></label>'+
+   '<label class="track time"><i style="width:'+sc.pct+'%"></i><em style="left:'+sc.pct+'%"></em></label>'+(vs?trk(vs.accepted,vs.plan):'')+
    (sc.overdue.length?'<small>Quá lịch, chưa có biên bản: '+h(sc.overdue.map(gn).join(', '))+'</small><br>':'');
   else if(!p.ok)html+='<p style="margin:18px 0"><strong style="font-size:26px">Chưa đủ dữ liệu</strong><br>'+h(p.why)+'</p>';
   else html+='<strong>'+h(fmtPct(p.act))+'</strong>　/ kế hoạch '+h(fmtPct(p.plan))+'<br>'+(p.gap<0?'Chậm '+h(tr(Math.round(-p.gap*10)/10))+' điểm phần trăm':p.gap>0?'Vượt '+h(tr(Math.round(p.gap*10)/10))+' điểm phần trăm':'Đúng kế hoạch')+
-   '<label class="track"><i style="width:'+p.act+'%"></i><em style="left:'+p.plan+'%"></em></label>';
+   trk(p.act,p.plan);
   if(vs)html+='<small>Nghiệm thu <b style="color:#fff">'+h(fmtPct(vs.accepted))+'</b> · Kế hoạch '+h(fmtPct(vs.plan))+' · '+(vs.reached?'<b style="color:#fff">Đã đạt 80%, đủ điều kiện thanh toán đợt 2</b>':'Thanh toán đợt 2 khi đạt 80%')+'</small><br>';
   const F=S.forecast||{},dl=deadlineStatus(S),dd=n=>n>0?'trễ '+n+' ngày':n<0?'sớm '+(-n)+' ngày':'đúng hạn';
   if(F.date&&dl.contractEnd)html+='<small>Bàn giao</small><br><b>'+h(F.date)+'</b>　·　'+(dl.vsContract>0?'<b>trễ '+dl.vsContract+' ngày so với hợp đồng</b>':dl.vsContract<0?'sớm '+(-dl.vsContract)+' ngày so với hợp đồng':'đúng hạn hợp đồng');

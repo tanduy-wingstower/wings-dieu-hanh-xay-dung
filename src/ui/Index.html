@@ -34,10 +34,15 @@ section,.btn,input,select,textarea{border-radius:12px;background:#fff;border:1px
 .hero select{background:#1b4a5c;color:#fff;border-color:#3d6676;padding:5px 9px;border-radius:7px;font-size:12px}
 button.lnk{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;font:inherit;color:#076960}
 .hero .lnk{background:none;border:0;color:#9fe3d8;padding:0;text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
-.track{display:block;height:8px;background:#dfe8ec;border-radius:5px;position:relative;margin:8px 0;min-width:120px}
+.track{display:block;height:10px;background:#dfe8ec;border-radius:5px;position:relative;margin:8px 0;min-width:120px}
 .hero .track{background:#426270;margin:15px 0}
 .track i{display:block;height:100%;border-radius:6px;background:#13ac96;max-width:100%}
 .track em{position:absolute;height:16px;width:2px;background:currentColor;top:-4px}
+.track{overflow:visible}.track s{position:absolute;left:0;top:0;height:100%;border-radius:5px;background:repeating-linear-gradient(135deg,#9fd6cc 0 4px,#c4e8e1 4px 8px)}
+.track i{position:relative}.track.warn i{background:#e08a1e}.track.bad i{background:#c8432b}
+.track.warn s{background:repeating-linear-gradient(135deg,#f0bd7f 0 4px,#f8dcb7 4px 8px)}.track.bad s{background:repeating-linear-gradient(135deg,#eba595 0 4px,#f6cfc5 4px 8px)}
+.hero .track s{background:repeating-linear-gradient(135deg,#5f8796 0 4px,#4f7584 4px 8px)}.hero .track.time i{background:#76d8ce;opacity:.6}
+.pc.ok{color:#0b7a6b}.pc.warn{color:#b86a0a}.pc.bad{color:#b3321c}
 .decision{display:block;width:100%;border:0;border-radius:0;border-top:1px solid #e3eaee;padding:12px 0 6px;margin-top:9px;background:none}
 .decision{text-align:left;font:inherit;color:inherit;cursor:pointer}.decision:hover{background:#f1faf8}
 span.tag{display:inline-block;background:#e2f5ef;color:#057267;font-size:12px;padding:4px 9px;border-radius:6px;white-space:nowrap}

@@ -59,6 +59,7 @@ button.lnk{background:none;border:0;padding:0;text-decoration:underline;cursor:p
 span.tag{display:inline-block;background:#e2f5ef;color:#057267;font-size:12px;padding:4px 9px;border-radius:6px;white-space:nowrap}
 span.tag.warn{color:#a54b21;background:#fff0df}
 span.tag.bad{color:#a3241a;background:#fde3df}
+span.tag.ok{color:#0a6b4b;background:#dff4ea}
 span.tag.grey{color:#4f6470;background:#e8eef1}
 .tabs{display:flex;gap:5px;overflow:auto;margin:14px 0}
 .tabs .btn,input,select{padding:9px 13px;border-radius:8px;white-space:nowrap}
@@ -171,6 +172,10 @@ details.form{margin:12px 0;background:#f6f9fa;padding:12px 14px;border-radius:8p
 .who{color:#30505d}
 code{font-size:12px}
 .phases em.flok{display:block;font-style:normal;font-size:11px;color:#0a7a55;font-weight:600}.gr.fl b.ok{color:#0a7a55}
+.kt{background:#fff;border:1px solid #dde5ea;border-radius:10px;padding:12px 14px;margin-top:10px}.kt.closed{background:#f7f9fa}
+.kt .kh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.kt .kh b{font-size:14px;color:#173340}.kt small{color:#59717f}
+.kt table{width:100%;margin-top:8px;font-size:13px}.kt td,.kt th{padding:6px 8px;border-top:1px solid #edf1f3;vertical-align:top;text-align:left}.kt tr.late td{background:#fff3f0}
+.kt .acts{display:flex;gap:6px;flex-wrap:wrap}.kt .acts .btn{padding:4px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -224,6 +229,9 @@ code{font-size:12px}
   <div class="row"><h1>Báo cáo công trường</h1></div>
   <div id="siteForm" style="margin-top:16px"></div>
   <section class="list" style="margin-top:16px"><div class="scroll"><table id="siteTbl"></table></div></section>
+  <h2 style="margin-top:24px">Kiểm tra hiện trường</h2>
+  <div id="inspForm" style="margin-top:10px"></div>
+  <div id="inspList" style="margin-top:10px"></div>
   <h2 style="margin-top:24px">Nhật ký công trường</h2>
   <div id="diaryForm" style="margin-top:10px"></div>
   <section class="list" style="margin-top:10px"><div class="scroll"><table id="diaryTbl"></table></div></section>

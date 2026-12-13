@@ -110,4 +110,26 @@ if(r2!==res.length)fail++;
 chk(b6.code===200&&g2.a&&g2.a.join()==='31,48'&&ctx.stageAccept(S,{id:'NT02',end:'19/12/2026',note:'x',floor:'5'},gs,'GS').code===422,'Đủ biên bản T7 và T6 thì GĐ2 xong, ngày nghiệm thu 19/12; tầng không có trong dự án bị chặn');
  const c1=ctx.stageAccept(S,{id:'NT02',clear:1,floor:'6'},{roles:['cdt']},'CĐT');
  chk(c1.code===200&&!g2.a&&ctx.floorAcc(S,'NT02','7')&&!ctx.floorAcc(S,'NT02','6'),'Xóa biên bản một tầng giữ biên bản tầng kia');}
+
+{const chk=(c,m)=>{console.log((c?'ĐẠT ':'LỖI ')+m);if(!c)fail++;};
+ const S={project:{ganttStart:'02/11/2026',siteStart:'01/12/2026',isDemo:false},asOf:'13/12/2026 10:00',accept:[],todo:[],audit:[],reports:[],log:[],stepDone:[],insp:[],finds:[],photos:[],
+  gantt:[{id:'TONG',c:[1,84]},{id:'NT02',name:'GĐ2',c:[26,50]},{id:'NT04',name:'GĐ4',c:[41,62]},{id:'NT10',name:'GĐ10',c:[78,84]}],
+  objects:[{id:'a',code:'T6-XD-A2',name:'T6 · Công tác vách',floor:'6',w:50,act:0},{id:'b',code:'T7-XD-A2',name:'T7 · Công tác vách',floor:'7',w:50,act:0}]};
+ const gs={roles:['gs'],name:'GS'},q={roles:['qlda','gs'],name:'QLDA'},nt={roles:['nt']};
+ const k0=ctx.inspSave(S,{date:'11/12/2026',floor:'6',title:'x'},nt,'2NT'),k1=ctx.inspSave(S,{date:'20/12/2026',floor:'6',title:'x'},gs,'GS'),k2=ctx.inspSave(S,{date:'11/12/2026',floor:'6',grp:'Vách thạch cao',seq:'9',title:'x'},gs,'GS');
+ const k3=ctx.inspSave(S,{date:'11/12/2026',floor:'6',area:'Toàn tầng',grp:'Vách thạch cao',seq:'1',title:'Nghiệm thu layout vách tầng 6',people:'Wings, 2NT'},gs,'GS');
+ chk(k0.code===403&&k1.code===422&&k2.code===422&&k3.code===200&&k3.id==='KT001'&&ctx.inspList(S)[0].stepName==='Vách thạch cao · Định vị'&&ctx.inspList(S)[0].objs.join()==='a','Lập phiếu kiểm tra: nhà thầu bị chặn, ngày tương lai/bước sai bị chặn; phiếu gắn bước Định vị vách tầng 6');
+ chk(ctx.stepsOf(S,S.objects[0])[1].blocked.join()==='KT001'&&!ctx.stepsOf(S,S.objects[1])[1].blocked.length,'Phiếu đang mở chặn bước sau (Khung) của tầng 6, không chặn tầng 7');
+ const f1=ctx.findSave(S,{kt:'KT001',loc:'Trục C-4',content:'Vạch vách lệch 50mm',kind:'Sửa theo bản vẽ',due:'12/12/2026'},gs,'GS');
+ const f2=ctx.findSave(S,{kt:'KT001',loc:'P3',content:'Bỏ cửa D14, D15',kind:'Thay đổi thiết kế',toLog:true},gs,'GS'),f3=ctx.findSave(S,{kt:'KT001',loc:'P3',content:'Bỏ cửa D14, D15',kind:'Thay đổi thiết kế',toLog:true},q,'QLDA');
+ chk(f1.code===200&&f2.code===403&&f3.code===200&&S.log.length===1&&S.finds.length===2&&S.finds[1].td===S.log[0].id&&/KT001/.test(S.log[0].source)&&S.log[0].floor==='06','Phát hiện: thay đổi thiết kế ghi luôn vào Sổ thay đổi (gắn mã TD, nguồn KT001); giám sát không có quyền sổ thì bị chặn');
+ chk(ctx.realAlerts(S).some(a=>a.rule==='Phát hiện kiểm tra quá hạn xử lý'),'Phát hiện quá hạn → cảnh báo');
+ const c1=ctx.inspClose(S,{id:'KT001',result:'Đạt'},gs,'GS');
+ chk(c1.code===422&&/PH001/.test(c1.msg)&&!/PH002/.test(c1.msg),'Chưa đóng phát hiện sửa theo bản vẽ thì chưa kết luận đạt; thay đổi đã có mã TD không chặn');
+ const p1=ctx.photoAddRows(S,{kt:'KT001',ph:S.finds[0].id,kind:'Sau khi sửa',photos:[{}]},[{thumbId:'t',fullId:'f'}],gs,'GS');
+ ctx.findSave(S,{id:S.finds[0].id,status:'Đã sửa'},gs,'GS');ctx.findSave(S,{id:S.finds[0].id,status:'Đóng'},gs,'GS');
+ const c2=ctx.inspClose(S,{id:'KT001',result:'Đạt',note:'2NT bật mực lại'},gs,'GS');
+ const k=S.insp[0];
+ chk(p1.code===200&&S.photos[0].kt==='KT001'&&S.photos[0].floor==='6'&&c2.code===200&&k.status==='Đóng'&&k.result==='Đạt có điều chỉnh'&&ctx.stepRow(S,'a','1').pct==='100'&&!ctx.stepRow(S,'b','1')&&S.objects[0].act===5&&!ctx.stepsOf(S,S.objects[0])[1].blocked.length,'Ảnh sau khi sửa gắn vào phát hiện; kết luận → phiếu đóng, "Đạt có điều chỉnh", bước Định vị T6 = 100% (vách 5%), mở khóa bước Khung');
+ chk(ctx.inspClose(S,{id:'KT001',result:'Đạt'},gs,'GS').code===409&&ctx.findSave(S,{kt:'KT001',content:'y'},gs,'GS').code===409,'Phiếu đã đóng không sửa được');}
 process.exit(fail?1:0);

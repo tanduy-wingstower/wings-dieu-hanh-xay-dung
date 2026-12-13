@@ -62,6 +62,9 @@ const SERVER={
    case 'stepTplSave':r=stepTplSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'floorPlanSave':r=floorPlanSave(S,a,{...u,roles:[u.role]},actor);break;
    case 'diarySave':r=diarySave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'inspSave':r=inspSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'findSave':r=findSave(S,a,{...u,roles:[u.role]},actor);break;
+   case 'inspClose':r=inspClose(S,a,{...u,roles:[u.role]},actor);break;
    case 'photoAdd':{const uu={...u,roles:[u.role]},e=photoCheck(S,a,uu);if(e){r=e;break;}const fs=a.photos.map(p=>{const t='t'+Math.random().toString(36).slice(2),f='f'+Math.random().toString(36).slice(2);IMG[t]=p.thumb;IMG[f]=p.full;return{thumbId:t,fullId:f,w:p.w,h:p.h};});r=photoAddRows(S,a,fs,uu,actor);break;}
    case 'photoEdit':r=photoEdit(S,a,{...u,roles:[u.role]},actor);break;
    case 'verifyAudit':r={code:200,ok:true,total:Object.values(DB).reduce((n,p)=>n+p.audit.length,0),msg:'Bản xem thử: chuỗi băm chỉ có trên Google Sheet thật.'};break;

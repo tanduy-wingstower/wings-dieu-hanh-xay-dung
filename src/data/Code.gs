@@ -32,7 +32,9 @@ var TABLES={
   KeHoach:['projectId','stage','floor','start','end','source','note'],
   NhatKyCT:['projectId','id','date','kind','floor','content','lost','by','at','source'],
   NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status','floor'],
-  HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl'],
+  HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl','kt','ph'],
+  KiemTra:['projectId','id','date','floor','area','grp','seq','title','people','result','note','by','at','status'],
+  PhatHien:['projectId','id','kt','loc','content','kind','owner','due','status','td','closedBy','closedAt','note'],
   CaiDat:['key','value']
 };
 var NUM={act:1,plan:1,w:1,orderWarn:1,docsWarn:1,cost:1,days:1,urgent:1,rank:1,version:1,price:1,ok:1,ordered:1,accepted:1,need:0,qty:1,pass:1,fail:1,amount:1,base:1,adj:1,pending:1,committed:1,paid:1,crit:1,phaseCurrent:1,forecastLateDays:1,seq:1,size:1,bStart:1,bEnd:1,cStart:1,cEnd:1,aStart:1,aEnd:1,fStart:1,fEnd:1};
@@ -58,7 +60,7 @@ function currentUser_(){
 /* ---------- bảng ---------- */
 function ensureSetup_(){
   var ss=db_(),props=PropertiesService.getScriptProperties();
-  if(props.getProperty('setup_v')==='6')return; // tăng số khi thêm bảng mới
+  if(props.getProperty('setup_v')==='7')return; // tăng số khi thêm bảng mới
   var lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     Object.keys(TABLES).forEach(function(n){
@@ -76,7 +78,7 @@ function ensureSetup_(){
     if(!readTable_('DuAn').length){
       appendRows_('DuAn',[{id:'WT0607',code:'WT0607',name:'Fit-out tầng 06–07',subtitle:'HQ Wings Tower · Fit-out tầng 06–07 · 521 m² (NIA 500 m²)',isDemo:'FALSE',phaseCurrent:8,asOf:'',lastUpdate:'',baseline:'',forecastDate:'',forecastLateDays:'',forecastSource:'Chưa có dự báo',weightsLocked:'FALSE'}]);
     }
-    props.setProperty('setup_v','6');
+    props.setProperty('setup_v','7');
   }finally{lock.releaseLock();}
 }
 function sheet_(n){return db_().getSheetByName(n);}
@@ -125,6 +127,8 @@ function loadState_(pid){
   S.stepDone=by('TienDoBuoc').map(function(r){delete r.projectId;r.seq=String(r.seq);return r;});
   S.floorPlan=by('KeHoach').map(function(r){delete r.projectId;r.floor=String(r.floor);return r;});
   S.diary=by('NhatKyCT').map(function(r){delete r.projectId;return r;});
+  S.insp=by('KiemTra').map(function(r){delete r.projectId;r.seq=r.grp?String(r.seq):'';r.floor=r.floor===''||r.floor==null?'':String(r.floor);return r;});
+  S.finds=by('PhatHien').map(function(r){delete r.projectId;return r;});
   return S;
 }
 function saveState_(pid,S,tables,email){
@@ -150,7 +154,9 @@ function saveState_(pid,S,tables,email){
     BuocViec:function(){return S.steps||[];},
     TienDoBuoc:function(){return S.stepDone||[];},
     KeHoach:function(){return S.floorPlan||[];},
-    NhatKyCT:function(){return S.diary||[];}
+    NhatKyCT:function(){return S.diary||[];},
+    KiemTra:function(){return S.insp||[];},
+    PhatHien:function(){return S.finds||[];}
   };
   tables.forEach(function(n){if(w[n])replaceProjectRows_(n,pid,w[n]());}); // DuAn ghi riêng bên dưới
   if(tables.indexOf('DuAn')>=0||tables.indexOf('DoiTuong')>=0){
@@ -223,6 +229,9 @@ function api(action,pid,args){
       case 'stepTplSave':r=stepTplSave(S,args,u,actor);tables=['BuocViec','DoiTuong'];break;
       case 'floorPlanSave':r=floorPlanSave(S,args,u,actor);tables=['KeHoach','DoiTuong'];break;
       case 'diarySave':r=diarySave(S,args,u,actor);tables=['NhatKyCT'];break;
+      case 'inspSave':r=inspSave(S,args,u,actor);tables=['KiemTra'];break;
+      case 'findSave':r=findSave(S,args,u,actor);tables=['PhatHien','SoThayDoi'];break;
+      case 'inspClose':r=inspClose(S,args,u,actor);tables=['KiemTra','PhatHien','TienDoBuoc','DoiTuong'];break;
       case 'todoSave':r=todoSave(S,args,u,actor);tables=['ViecCho'];break;
       case 'photoAdd':r=photoAdd_(S,pid,u,args,actor);if(r.code===200)tables=['HinhAnh'];break;
       case 'photoEdit':r=photoEdit(S,args,u,actor);tables=['HinhAnh'];break;

@@ -103,7 +103,10 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  ok(r2.result.code===200&&r2.state.objects.find(x=>x.id===ov.id).act===25&&g.__sheets.TienDoBuoc.rows.length===2,'Báo cáo theo bước → TienDoBuoc + % hạng mục (25%)');
  const f=ui.api('floorPlanSave','WT0607',{rows:[{stage:'NT02',floor:'7',start:'27/11/2026',end:'14/12/2026'}]});ok(f.result.code===200&&g.__sheets.KeHoach.rows.length===2&&f.state.floorPlan[0].floor==='7','Lịch theo tầng ghi vào KeHoach');
  const d=ui.api('diarySave','WT0607',{date:'05/12/2026',kind:'Điện, nước',content:'Cúp điện 14h–18h'});ok(d.result.code===200&&g.__sheets.NhatKyCT.rows.length===2,'Nhật ký công trường ghi vào NhatKyCT');
- const t=ui.api('stepTplSave','WT0607',{rows:vm.runInContext('stepDefaults',data)()});ok(t.result.code===200&&g.__sheets.BuocViec.rows.length>30,'Trọng số bước lưu vào BuocViec');}
+ const t=ui.api('stepTplSave','WT0607',{rows:vm.runInContext('stepDefaults',data)()});ok(t.result.code===200&&g.__sheets.BuocViec.rows.length>30,'Trọng số bước lưu vào BuocViec');
+ const k=ui.api('inspSave','WT0607',{date:'11/12/2026',floor:'7',grp:'Vách thạch cao',seq:'1',title:'Layout vách T7'}),ph=ui.api('findSave','WT0607',{kt:k.result.id,content:'Lệch trục',loc:'C-4'});
+ ui.api('findSave','WT0607',{id:ph.result.id,status:'Đóng'});const c=ui.api('inspClose','WT0607',{id:k.result.id,result:'Đạt'});
+ ok(c.result.code===200&&g.__sheets.KiemTra.rows.length===2&&g.__sheets.PhatHien.rows.length===2&&c.state.insp[0].status==='Đóng'&&c.state.insp[0].seq==='1'&&c.state.finds.every(x=>x.status==='Đóng')&&c.state.objects.find(x=>x.id===ov.id).act===30,'Phiếu kiểm tra + phát hiện ghi vào KiemTra/PhatHien; kết luận đạt → bước Định vị 100% (vách 30%)');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

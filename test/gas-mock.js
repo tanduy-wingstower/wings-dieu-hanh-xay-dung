@@ -42,7 +42,7 @@ function makeGas(opts){
       if(g.__dataHandler&&url===props.DATA_URL){const out=g.__dataHandler({postData:{contents:o.payload}});return{getResponseCode:()=>200,getContentText:()=>out.getContent()};}
       throw new Error('fetch '+url);}},
     Logger:{log:()=>{}},
-    Session:{getActiveUser:()=>({getEmail:()=>g.__email||''})},
+    Session:{getActiveUser:()=>({getEmail:()=>g.__email||''}),getEffectiveUser:()=>({getEmail:()=>g.__eff==null?(g.__email||''):g.__eff})},
     ScriptApp:{getIdentityToken:()=>g.__token||''},
     __sheets:sheets,__props:props,__files:files,
     __mint(email,aud){const t='tok.'+Buffer.from(JSON.stringify({email,aud:aud||'ui-aud'})).toString('base64url')+'.sig'+Object.keys(tokens).length;tokens[t]={iss:'https://accounts.google.com',email,email_verified:'true',aud:aud||'ui-aud',exp:String(Math.floor(Date.now()/1000)+3600)};return t;}

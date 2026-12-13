@@ -54,6 +54,7 @@ function preload_(){_PRE=true;if(typeof Sheets==='undefined')return;
 function db_(){if(!_SS){_SS=SpreadsheetApp.openById(DB_ID);_SS.getSheets().forEach(function(x){_SH[x.getName()]=x;});}return _SS;}
 function dirty_(n){if(n)delete _RAW[n];else _RAW={};}
 function currentUser_(){
+  if(typeof PUBLIC_VIEW!=='undefined'&&PUBLIC_VIEW)return{ok:true,email:'',name:'Người xem',role:'xem',roles:['xem'],scope:'',isAdmin:false,viewer:true,isPublic:true};
   var email=String(CURRENT_EMAIL||'').toLowerCase(); // đặt bởi doPost sau khi xác minh ID token
   if(!email)return{ok:false,email:''};
   ensureSetup_();

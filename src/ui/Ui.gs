@@ -7,12 +7,16 @@
 function callData_(fn,args){
   var P=PropertiesService.getScriptProperties(),C=typeof WINGS_CONFIG!=='undefined'?WINGS_CONFIG:{},url=P.getProperty('DATA_URL')||C.DATA_URL,key=P.getProperty('API_KEY')||C.API_KEY;
   if(!url||!key)return{code:503,msg:'Phần giao diện chưa cấu hình DATA_URL / API_KEY.'};
+  var pub=isPublic_();if(pub&&['bootstrap','photoGet','fileGet'].indexOf(fn)<0)return{code:403,msg:'Link xem công khai chỉ để xem.'};
   var res=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',muteHttpExceptions:true,
-    payload:JSON.stringify({key:key,token:ScriptApp.getIdentityToken(),fn:fn,args:args||[]})});
+    payload:JSON.stringify(pub?{key:key,public:true,fn:fn,args:args||[]}:{key:key,token:ScriptApp.getIdentityToken(),fn:fn,args:args||[]})});
   if(res.getResponseCode()!==200)return{code:502,msg:'Máy chủ dữ liệu trả lỗi '+res.getResponseCode()+'.'};
   try{return JSON.parse(res.getContentText());}catch(e){return{code:502,msg:'Máy chủ dữ liệu chưa triển khai đúng (truy cập phải là “Bất kỳ ai”).'};}
 }
 
+/* Bản triển khai "chạy dưới quyền chủ sở hữu, ai cũng truy cập" = link xem công khai: người mở không phải chủ sở hữu
+ * (Google không cho biết email người lạ) → chỉ xem, không bao giờ dùng mã đăng nhập của chủ sở hữu. */
+function isPublic_(){var a='',e='';try{a=String(Session.getActiveUser().getEmail()||'').toLowerCase();}catch(x){}try{e=String(Session.getEffectiveUser().getEmail()||'').toLowerCase();}catch(x){}return!a||a!==e;}
 /* Mở trang: một lần gọi phần dữ liệu (kiểm quyền + lấy dữ liệu), dữ liệu nhúng sẵn vào trang để không phải chờ thêm một vòng. */
 function doGet(){
   var b=callData_('bootstrap',[null]);

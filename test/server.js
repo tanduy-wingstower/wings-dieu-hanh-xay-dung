@@ -9,13 +9,14 @@ const ui=vm.createContext({...g,console,HtmlService:{createTemplateFromFile:n=>(
 g.__dataHandler=e=>data.doPost(e);
 const key=data.setupApiKey();g.__props.DATA_URL='https://data';g.__props.UI_AUDIENCE='ui-aud';
 let pass=0,fail=0;const ok=(c,t)=>{c?pass++:fail++;console.log((c?'ĐẠT  ':'LỖI  ')+t);};
-const as=email=>{g.__token=g.__mint(email);};
+const as=email=>{g.__token=g.__mint(email);g.__email=email;g.__eff=null;};
 const post=(body)=>JSON.parse(data.doPost({postData:{contents:JSON.stringify(body)}}).getContent());
 
 // 1. Khóa & token
 ok(post({key:'sai',token:g.__mint('owner@vi-du.vn'),fn:'whoami'}).code===401,'Sai API_KEY bị chặn');
 ok(post({key,token:'gia-mao',fn:'whoami'}).code===401,'Token giả bị chặn');
 ok(post({key,token:g.__mint('owner@vi-du.vn','app-khac'),fn:'whoami'}).code===401,'Token cấp cho ứng dụng khác bị chặn');
+ok(post({key,public:true,fn:'api',args:['addObject','DEMO',{}]}).code===403&&post({key:'sai',public:true,fn:'bootstrap'}).code===401,'Cổng dữ liệu: chế độ công khai chỉ cho đọc, vẫn cần khóa API');
 // 2. Chủ Sheet vào lần đầu → tự thành CĐT, tạo bảng
 as('owner@vi-du.vn');let page=ui.doGet();ok(page.name==='Index','Chủ Sheet mở được giao diện');
 ok(Object.keys(g.__sheets).includes('ThanhVien')&&!g.__sheets.Sheet1,'Tự tạo các tab dữ liệu');
@@ -116,6 +117,10 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
  ok(n.code===200&&n.members.some(m=>m.email==='moi@vi-du.vn'&&m.role==='qlda+gs'),'Thêm email + tick quyền → lưu ThanhVien (vai trò xếp theo thứ tự)');
  as('moi@vi-du.vn');ok(ui.bootstrap(null).user.role==='qlda','Tài khoản mới vào với quyền đã tick');
  as('owner@vi-du.vn');ui.api('memberSave',b.pid,{rows:n.members.map(m=>({email:m.email,name:m.name,roles:m.email==='moi@vi-du.vn'?[]:m.role.split('+'),active:m.active}))});as('moi@vi-du.vn');{const v=ui.bootstrap(null);ok(v.user.role==='xem'&&ui.api('addObject',v.pid,{code:'Y',name:'Y'}).code===403,'Bỏ hết tick → chỉ xem');}as('owner@vi-du.vn');}
+// 11c. Link xem công khai (bản chạy dưới quyền chủ sở hữu, người lạ không đăng nhập)
+{as('owner@vi-du.vn');g.__email='';g.__eff='owner@vi-du.vn';const v=ui.bootstrap(null);
+ ok(v.code===200&&v.user.role==='xem'&&!v.members&&v.state.objects.length>0,'Người lạ không đăng nhập: xem được dữ liệu, không dùng quyền chủ sở hữu');
+ ok(ui.api('addObject',v.pid,{code:'Z',name:'Z'}).code===403&&ui.doGet().name!=='Denied','Link công khai không sửa được gì');as('owner@vi-du.vn');}
 // 12. Nhật ký băm
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';

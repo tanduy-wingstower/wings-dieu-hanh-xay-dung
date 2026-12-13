@@ -5,7 +5,7 @@
  * Máy chủ hỏi Google xác minh token, lấy email đã xác thực, rồi mới đọc Sheet theo quyền trong ThanhVien.
  * Nếu đặt UI_AUDIENCE trong Script Properties thì token phải được cấp cho đúng dự án giao diện. */
 
-var CURRENT_EMAIL='';
+var CURRENT_EMAIL='',PUBLIC_VIEW=false;
 
 function doPost(e){
   var out;_SS=null;_SH={};_RAW={};_PRE=false;
@@ -13,9 +13,14 @@ function doPost(e){
     var req=JSON.parse(e.postData.contents||'{}'),P=PropertiesService.getScriptProperties();
     var key=P.getProperty('API_KEY')||(typeof WINGS_CONFIG!=='undefined'?WINGS_CONFIG.API_KEY:'');
     if(!key||req.key!==key)return json_({code:401,msg:'Sai khóa API giữa hai phần.'});
-    var who=verifyIdToken_(req.token,P.getProperty('UI_AUDIENCE'));
-    if(!who.ok)return json_({code:401,msg:who.msg});
-    CURRENT_EMAIL=who.email;
+    PUBLIC_VIEW=false;CURRENT_EMAIL='';var who={aud:''};
+    if(req.public){ // link xem công khai (không đăng nhập): chỉ được đọc
+      if(['bootstrap','photoGet','fileGet'].indexOf(req.fn)<0)return json_({code:403,msg:'Link xem công khai chỉ để xem.'});
+      PUBLIC_VIEW=true;
+    }else{
+      who=verifyIdToken_(req.token,P.getProperty('UI_AUDIENCE'));
+      if(!who.ok)return json_({code:401,msg:who.msg});
+      CURRENT_EMAIL=who.email;}
     var a=req.args||[];
     switch(req.fn){
       case 'whoami':var u=currentUser_();out={code:200,ok:u.ok,email:u.email,name:u.name,role:u.role,aud:who.aud};break;

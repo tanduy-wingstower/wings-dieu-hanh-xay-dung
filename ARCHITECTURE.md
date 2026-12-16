@@ -43,6 +43,7 @@ Mọi tab dữ liệu có cột `projectId` (ví dụ `WT0607`). Cột của t�
 | `PhienBan` | Phiên bản thông số từng hạng mục; bản `00` chứa "Giá trị BOQ (trước VAT)" | `obj`+`rev` | `DoiTuong` |
 | `TienDo` | Lịch: `TONG` + **10 giai đoạn nghiệm thu NT01–NT10**; cột b=gốc, c=hiện hành, a=thực tế (ghi khi nghiệm thu), f=dự báo; số là **ngày thứ mấy tính từ `ganttStart`** | `id` | hạng mục qua `stagesOf()` |
 | `SoThayDoi` | **Sổ thay đổi theo tầng/khu vực** (TD01…) từ mail, biên bản họp | `id` | `obj` (hạng mục, tùy chọn), `boq`, `supersededBy` (TD khác), `mailUrl` |
+| `VatLieu` | **Lịch sử chọn vật liệu, mẫu, màu** (VL001…): mỗi dòng là một mốc của một hạng mục, gom theo `key`; dòng ngày mới nhất là đang áp dụng. Chỉ đọc trên app | `id`, `key` | `ref` (TD/VC), `link` (tài liệu) |
 | `ViecCho` | **Việc đang chờ** (VC01…): ai đang nợ, hạn | `id` | `related` chứa mã TD |
 | `HopDong` | Các điều khoản hợp đồng 2NT | `key` | — |
 | `ChiPhi` | Ngân sách / cam kết / đã trả (đơn vị đồng) | `code` | — |
@@ -74,6 +75,7 @@ Trên giao diện, mọi mã (TD, VC, mã hạng mục, GĐ) đều bấm đư�
 |---|---|---|
 | Điều hành | `renderStages`, `renderHero`, `renderDecisions`, `renderStrip`, bảng hạng mục trong `render()` | TienDo, DoiTuong, ViecCho, SoThayDoi, ChiPhi |
 | Sổ thay đổi & việc chờ | `renderLog`, `openLogForm`, `linkCell` | SoThayDoi, ViecCho, HopDong |
+| Vật liệu & mẫu | `renderMat`, `matGroups` | VatLieu |
 | Tiến độ 10 giai đoạn | `renderGantt` | TienDo |
 | Chi phí & thanh toán | `renderCost`, `renderBoq` | ChiPhi, PhienBan |
 | Ma trận tầng × nhóm việc | `renderMatrix`, `cellStatus` | DoiTuong |

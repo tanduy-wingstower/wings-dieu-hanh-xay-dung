@@ -31,6 +31,7 @@ var TABLES={
   TienDoBuoc:['projectId','obj','seq','pct','date','by','report'],
   KeHoach:['projectId','stage','floor','start','end','source','note'],
   NhatKyCT:['projectId','id','date','kind','floor','content','lost','by','at','source'],
+  VatLieu:['projectId','id','key','floor','area','cat','item','value','date','status','source','ref','link','note'],
   NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status','floor'],
   HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl','kt','ph'],
   KiemTra:['projectId','id','date','floor','area','grp','seq','title','people','result','note','by','at','status'],
@@ -143,6 +144,7 @@ function loadState_(pid){
   S.steps=by('BuocViec').map(function(r){delete r.projectId;return r;});
   S.stepDone=by('TienDoBuoc').map(function(r){delete r.projectId;r.seq=String(r.seq);return r;});
   S.floorPlan=by('KeHoach').map(function(r){delete r.projectId;r.floor=String(r.floor);return r;});
+  S.mats=by('VatLieu').map(function(r){delete r.projectId;r.floor=/^\d$/.test(String(r.floor))?'0'+r.floor:String(r.floor==null?'':r.floor);return r;});
   S.diary=by('NhatKyCT').map(function(r){delete r.projectId;return r;});
   S.insp=by('KiemTra').map(function(r){delete r.projectId;r.seq=r.grp?String(r.seq):'';r.floor=r.floor===''||r.floor==null?'':String(r.floor);return r;});
   S.finds=by('PhatHien').map(function(r){delete r.projectId;return r;});

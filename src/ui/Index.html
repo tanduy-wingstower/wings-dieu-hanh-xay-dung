@@ -78,6 +78,14 @@ footer{margin-top:16px;color:#627980;font-size:13px}
 .ctx select{padding:6px 10px;font-size:13px}
 nav.views{display:flex;gap:6px;padding-top:14px;padding-bottom:0;flex-wrap:wrap}
 nav.views .btn{padding:7px 12px;border-radius:8px;font-size:13px}
+nav.views .btn.refresh{margin-left:auto;background:#fff;border:1px solid #c9d6da;color:#103646}
+#matTbl td{vertical-align:top}#matTbl tr.mathist td{background:#f6f9fa;white-space:normal}
+ol.tl{list-style:none;margin:4px 0;padding:0 0 0 14px;border-left:2px solid #c9d6da}
+ol.tl li{position:relative;display:flex;gap:14px;padding:6px 0}
+ol.tl li:before{content:"";position:absolute;left:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:#c9d6da}
+ol.tl li.now:before{background:#1f7a5a}
+ol.tl .tld{min-width:84px;font-weight:600;color:#103646}ol.tl .tlb small{color:#5b6b70}
+
 .hidden{display:none!important}
 dialog{overflow:auto;margin:0 0 0 auto;height:100%;max-height:100%;border:none;width:min(610px,100%);max-width:100%;padding:0;color:inherit;background:#fff}
 dialog::backdrop{background:#08233288}
@@ -377,6 +385,18 @@ button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;
   <h2 style="margin-top:24px">Việc đang chờ</h2>
   <section class="list" style="margin-top:10px"><div class="scroll"><table id="todoTbl"></table></div></section>
   <div id="contractBox"></div>
+</main>
+
+<main id="v-mat" class="hidden">
+  <div class="row"><h1>Vật liệu &amp; mẫu</h1></div>
+  <div class="kpis" id="matK" style="margin-top:16px;grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+  <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap;justify-content:flex-start">
+    <select id="matFloor"><option value="">Tất cả tầng</option></select>
+    <select id="matCat"><option value="">Mọi loại</option></select>
+    <select id="matState"><option value="">Mọi trạng thái</option><option value="ok">Đã chốt</option><option value="wait">Đang chờ chọn / duyệt</option></select>
+    <input id="matQ" placeholder="Tìm: MS 503MM, pantry, thảm…" style="min-width:220px">
+  </div>
+  <section class="list"><div class="scroll"><table id="matTbl"></table></div></section>
 </main>
 
 <main id="v-alerts" class="hidden">

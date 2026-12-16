@@ -690,7 +690,10 @@ const dState=g=>g.acc>=100?['good','✓ Đã xong']:g.plan<=0?['idle','Chưa t�
 const dTrk=(p,a,c)=>'<div class="dtr"><i class="p" style="width:'+Math.min(100,p)+'%"></i><i class="a" style="width:'+Math.min(100,a)+'%"></i>'+(c?'<i class="c" style="width:'+Math.min(100,c)+'%"></i>':'')+(p>0?'<i class="m" style="left:calc('+Math.min(100,p)+'% - 1px)"></i>':'')+'</div>';
 function dWin(id,f){return stageWin(S,id,f)||((S.gantt||[]).find(g=>g.id===id)||{}).c;}
 function dStages(){const sc=schedStatus(S),day=sc?sc.day:0;return(S.gantt||[]).filter(isStage).map(g=>{let val=0,pl=0,ac=0,ap=0,n=0;
-  S.objects.filter(o=>o.w>0&&dFl(o)).forEach(o=>{const s=stepShares(S,o)||stageShares(o);if(!s[g.id])return;const L=stepsOf(S,o),v=dVal(o)*s[g.id]/100;val+=v;n++;
+  S.objects.filter(o=>o.w>0&&dFl(o)).forEach(o=>{const LN=linesOf(S,o),LV=LN.reduce((p,l)=>p+(Number(l.val)||0),0);
+    if(LV>0){const k=dVal(o)/LV,ok=floorAcc(S,g.id,floorsOf(o.floor)[0]);let hit=0;LN.forEach(l=>{const st=lineStages(l);if(st.indexOf(g.id)<0)return;hit=1;const v=(Number(l.val)||0)*k/st.length;val+=v;
+      pl+=v*frac(dWin(g.id,o.floor),day);const a=ok?100:Math.min(100,Number(l.act)||0);ac+=v*a/100;if(ok)ap+=v;});if(hit)n++;return;}
+    const s=stepShares(S,o)||stageShares(o);if(!s[g.id])return;const L=stepsOf(S,o),v=dVal(o)*s[g.id]/100;val+=v;n++;
     pl+=v*frac(dWin(g.id,o.floor),day);let a;if(L){const X=L.filter(x=>x.stage===g.id&&!x.na),W=X.reduce((p,x)=>p+x.w,0);a=W?X.reduce((p,x)=>p+x.w*x.pct,0)/W:0;}else a=Math.min(100,Number(o.act)||0);
     if(floorAcc(S,g.id,floorsOf(o.floor)[0])){ap+=v;a=100;}ac+=v*a/100;});
   return{id:g.id,name:g.name,n,val,plan:val?pl/val*100:0,act:val?ac/val*100:0,acc:val?ap/val*100:0};});}

@@ -363,9 +363,9 @@ function pickList_(pid,id){var u=currentUser_();if(!u.ok)return{code:401,msg:'Ch
   var f=pickFiles_(r.folderId);if(f.code!==200)return f;return{code:200,files:f.files.map(function(x){return{id:x.id,name:x.name};})};}
 function pickImg_(pid,id,ids,size){var u=currentUser_();if(!u.ok)return{code:401,msg:'Chưa được cấp quyền.'};var r=pickRound_(pid,id);if(!r)return{code:404,msg:'Không tìm thấy đợt chọn.'};
   var f=pickFiles_(r.folderId);if(f.code!==200)return f;var ok={};f.files.forEach(function(x){ok[x.id]=x;});
-  var items={};(ids||[]).slice(0,size==='full'?1:12).forEach(function(x){if(!ok[x])return;try{items[x]=blobUrl_(DriveApp.getFileById(x),size!=='full');}catch(e){}});return{code:200,items:items};}
-/* Ảnh nhỏ: tệp lớn hơn 600 KB dùng ảnh thu nhỏ của Drive cho nhanh. */
-function blobUrl_(file,thumb){var b=null;if(thumb&&file.getSize&&file.getSize()>600000){try{b=file.getThumbnail();}catch(e){b=null;}}if(!b)b=file.getBlob();
+  var items={};(ids||[]).slice(0,size==='full'?1:12).forEach(function(x){if(!ok[x])return;try{items[x]=blobUrl_(DriveApp.getFileById(x),size!=='full'?2:false);}catch(e){}});return{code:200,items:items};}
+/* Ảnh nhỏ: ô chọn tranh luôn dùng ảnh thu nhỏ; ảnh khác lớn hơn 600 KB dùng ảnh thu nhỏ của Drive cho nhanh. */
+function blobUrl_(file,thumb){var b=null;if(thumb===2||(thumb&&file.getSize&&file.getSize()>600000)){try{b=file.getThumbnail();}catch(e){b=null;}}if(!b)b=file.getBlob();
   return'data:'+(b.getContentType()||'image/jpeg')+';base64,'+Utilities.base64Encode(b.getBytes());}
 /* Chốt: mỗi tranh chọn thành một ảnh Mẫu duyệt (dùng luôn tệp trong thư mục, không chép), thêm mốc Vật liệu & mẫu. */
 function pickFinish_(S,pid,r,files,actor){

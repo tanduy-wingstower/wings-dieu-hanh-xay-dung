@@ -31,7 +31,7 @@ var TABLES={
   TienDoBuoc:['projectId','obj','seq','pct','date','by','report'],
   KeHoach:['projectId','stage','floor','start','end','source','note'],
   NhatKyCT:['projectId','id','date','kind','floor','content','lost','by','at','source'],
-  VatLieu:['projectId','id','key','floor','area','cat','item','value','date','status','source','ref','link','note','photos'],
+  VatLieu:['projectId','id','key','floor','area','cat','item','value','date','status','source','ref','link','note','photos','stage'],
   NghiemThu:['projectId','id','stage','date','scope','full','ref','by','at','override','status','floor'],
   HinhAnh:['projectId','id','date','floor','area','obj','stage','report','log','todo','kind','caption','source','thumbId','fullId','w','h','by','at','status','mailUrl','kt','ph'],
   KiemTra:['projectId','id','date','floor','area','grp','seq','title','people','result','note','by','at','status'],

@@ -770,3 +770,49 @@ function memberCheck(old,rows,me){
   if(me&&!(mine&&adm(mine)))return{code:422,msg:'Không thể tự bỏ quyền Quản trị của chính mình.'};
   return{code:200,rows:out};}
 LOGIC_FUNCS.push(memberCheck);LOGIC_CONSTS.ROLE_ORDER=ROLE_ORDER;
+
+/* ---------- Đợt chọn tranh (LuaChon + PhieuChon): mở một thư mục Drive ảnh, từng người chọn vài tranh, người có quyền chốt ---------- */
+/* Chốt xong: tranh được chọn thành ảnh "Mẫu duyệt" (HinhAnh) và thêm một mốc vào Vật liệu & mẫu cùng key. */
+var PICK_MAKERS=['cdt','qlda','admin'],PICK_VOTERS=['cdt','qlda','gs','tk','hq','admin'];
+function pickFolderId(v){var s=String(v||'').trim(),m=s.match(/folders\/([\w-]{5,})/)||s.match(/[?&]id=([\w-]{10,})/)||s.match(/^([\w-]{20,})$/);return m?m[1]:'';}
+function pickRoundCheck(S,a,u){a=a||{};
+  if(!hasRole(u,PICK_MAKERS))return{code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA mở đợt chọn.'};
+  if(!String(a.title||'').trim())return{code:422,msg:'Nhập tên đợt chọn.'};
+  if(!pickFolderId(a.folder||a.folderId))return{code:422,msg:'Dán đường dẫn thư mục Google Drive chứa tranh.'};
+  var n=Number(a.need);if(!(n>=1&&n<=50))return{code:422,msg:'Số tranh cần chọn từ 1 đến 50.'};
+  if(a.due&&!dmy(a.due))return{code:422,msg:'Hạn chọn dạng dd/mm/yyyy.'};
+  return null;}
+function pickRoundSave(S,a,u,actor){var e=pickRoundCheck(S,a,u);if(e)return e;S.rounds=S.rounds||[];
+  var r=a.id?S.rounds.filter(function(x){return x.id===a.id;})[0]:null;if(a.id&&!r)return{code:404,msg:'Không tìm thấy đợt chọn '+a.id+'.'};
+  var isNew=!r;if(!r){r={id:nextId(S.rounds,'LC',3),status:'Đang chọn',by:actor,at:S.asOf,chosen:'',closedBy:'',closedAt:''};S.rounds.push(r);}
+  r.title=String(a.title).trim().slice(0,120);r.key=String(a.key||r.key||('TRANH-'+r.id)).toUpperCase().replace(/[^A-Z0-9-]/g,'-').slice(0,40);
+  r.floor=String(a.floor||'');r.area=String(a.area||'').slice(0,80);r.cat=String(a.cat||'Tranh, trang trí').slice(0,40);
+  r.folderId=pickFolderId(a.folder||a.folderId);r.need=String(Number(a.need));r.due=String(a.due||'');r.note=String(a.note||'').slice(0,300);
+  audit(S,'',actor,'Vật liệu',(isNew?'Mở ':'Sửa ')+'đợt chọn '+r.id+' · '+r.title+' · chọn '+r.need);
+  return{code:200,msg:(isNew?'Đã mở ':'Đã lưu ')+'đợt chọn '+r.id+'.',id:r.id,isNew:isNew,round:r};}
+function pickMatRow(S,r,o){return{id:nextId(S.mats||[],'VL',3),key:r.key,floor:r.floor,area:r.area,cat:r.cat,item:r.title,value:o.value,date:String(S.asOf).slice(0,10),status:o.status,source:'Chọn trên app',ref:r.id,link:'https://drive.google.com/drive/folders/'+r.folderId,note:o.note||'',photos:o.photos||'',stage:o.stage};}
+function pickVote(S,a,u,actor,files){a=a||{};
+  if(!hasRole(u,PICK_VOTERS))return{code:403,msg:'Bạn chỉ có quyền xem đợt chọn này.'};
+  var r=(S.rounds||[]).filter(function(x){return x.id===a.id;})[0];if(!r)return{code:404,msg:'Không tìm thấy đợt chọn.'};
+  if(r.status!=='Đang chọn')return{code:409,msg:'Đợt chọn đã '+String(r.status).toLowerCase()+'.'};
+  var ok={};(files||[]).forEach(function(f){ok[f.id]=1;});
+  var picks=(a.picks||[]).filter(function(x,i,L){return L.indexOf(x)===i;});
+  if(picks.some(function(x){return!ok[x];}))return{code:422,msg:'Có tranh không nằm trong thư mục của đợt chọn.'};
+  if(picks.length>Number(r.need))return{code:422,msg:'Chỉ chọn tối đa '+r.need+' tranh.'};
+  S.votes=(S.votes||[]).filter(function(v){return!(v.round===r.id&&String(v.email).toLowerCase()===String(u.email).toLowerCase());});
+  S.votes.push({round:r.id,email:u.email,name:u.name||u.email,picks:picks.join(','),note:String(a.note||'').slice(0,300),at:S.asOf});
+  audit(S,'',actor,'Vật liệu','Chọn '+picks.length+'/'+r.need+' tranh · '+r.id);
+  return{code:200,msg:'Đã lưu '+picks.length+'/'+r.need+' tranh bạn chọn.'};}
+function pickClose(S,a,u,actor,files){a=a||{};
+  if(!hasRole(u,PICK_MAKERS))return{code:403,msg:'Chỉ Chủ đầu tư hoặc Ban QLDA chốt đợt chọn.'};
+  var r=(S.rounds||[]).filter(function(x){return x.id===a.id;})[0];if(!r)return{code:404,msg:'Không tìm thấy đợt chọn.'};
+  if(a.reopen){if(r.status==='Đang chọn')return{code:409,msg:'Đợt chọn đang mở.'};r.status='Đang chọn';r.closedBy='';r.closedAt='';audit(S,'',actor,'Vật liệu','Mở lại đợt chọn '+r.id);return{code:200,msg:'Đã mở lại '+r.id+'.'};}
+  if(r.status!=='Đang chọn')return{code:409,msg:'Đợt chọn đã chốt.'};
+  var by={};(files||[]).forEach(function(f){by[f.id]=f;});
+  var picks=(a.picks||[]).filter(function(x,i,L){return L.indexOf(x)===i;});
+  if(!picks.length)return{code:422,msg:'Chưa chọn tranh nào để chốt.'};
+  if(picks.some(function(x){return!by[x];}))return{code:422,msg:'Có tranh không nằm trong thư mục của đợt chọn.'};
+  r.status='Đã chốt';r.chosen=picks.join(',');r.closedBy=actor;r.closedAt=S.asOf;
+  audit(S,'',actor,'Vật liệu','Chốt '+picks.length+' tranh · '+r.id+' · '+r.title);
+  return{code:200,msg:'Đã chốt '+picks.length+' tranh.',round:r,files:picks.map(function(x){return by[x];})};}
+LOGIC_FUNCS.push(pickFolderId,pickRoundCheck,pickRoundSave,pickMatRow,pickVote,pickClose);LOGIC_CONSTS.PICK_MAKERS=PICK_MAKERS;LOGIC_CONSTS.PICK_VOTERS=PICK_VOTERS;

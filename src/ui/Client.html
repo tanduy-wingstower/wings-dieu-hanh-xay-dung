@@ -939,7 +939,7 @@ function renderMat(){if(!$('matTbl'))return;const G=matGroups();
       return '<tr class="matrow" data-matk="'+h(g.key)+'" style="cursor:pointer"><td>'+(o?'▾':'▸')+'</td><td class="mcov">'+matStrip(matAll(g).slice(0,3),'mat-'+g.key,'cov')+'</td><td><b>'+h(g.item)+'</b><br><small>'+h(g.cat)+'</small></td><td>'+h(g.floor.replace('+',' + '))+'<br><small>'+h(g.area)+'</small></td><td style="max-width:420px;white-space:normal">'+h(g.cur.value)+'</td><td>'+matTag(g.cur.status)+matSteps(g.cur)+'</td><td>'+h(String(g.cur.date).slice(0,10))+'</td><td>'+(g.ev.length>1?tag(String(g.ev.length-1),'grey'):'')+'</td></tr>'+
       (o?'<tr class="mathist"><td></td><td colspan="7"><ol class="tl">'+g.ev.slice().reverse().map((r,i)=>'<li class="'+(i===0?'now':'')+'"><div class="tld">'+h(String(r.date).slice(0,10))+'</div><div class="tlb"><div>'+h(r.value)+' '+matTag(r.status)+(r.stage?' '+tag(r.stage,'grey'):'')+'</div>'+matStrip(matPh(r),'matev-'+r.id,'big')+'<small>'+h(r.source)+(r.ref?' · '+matRefs(r.ref):'')+(r.link?' · <a href="'+h(r.link)+'" target="_blank" rel="noopener">Mở tài liệu</a>':'')+(r.note?' · '+h(r.note):'')+'</small></div></li>').join('')+'</ol></td></tr>':'');}).join('')
     :'<tr><td colspan="8">Chưa có hạng mục.</td></tr>')+'</tbody>';
-  markOn(['matFloor','matCat','matState','matStage','matQ']);}
+  markOn(['matFloor','matCat','matState','matStage','matQ']);renderPick();}
 function markOn(ids){ids.forEach(id=>{const el=$(id);if(el)el.classList.toggle('on',!!el.value);});}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-matk],[data-matf],[data-reload]');if(!t||!S)return;
   if(t.dataset.reload!=null){load(PID);return;}
@@ -947,5 +947,71 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-matk],[dat
   if(e.target.closest('a,button'))return;const k=t.dataset.matk;MAT_OPEN.has(k)?MAT_OPEN.delete(k):MAT_OPEN.add(k);renderMat();});
 document.addEventListener('input',e=>{if(e.target.id==='matQ'&&S)renderMat();});
 document.addEventListener('change',e=>{if(['matFloor','matCat','matState','matStage'].includes(e.target.id)&&S)renderMat();});
+
+/* ---------- chọn tranh: mỗi đợt là một thư mục Drive; từng người bấm chọn, Chủ đầu tư / Ban QLDA chốt ---------- */
+const PK={files:{},th:{},full:{},sel:new Set(),id:null,seg:'all',big:-1,pend:{}};
+const pkMake=()=>!!U&&!U.viewer&&has(...PICK_MAKERS),pkVoter=()=>!!U&&!U.viewer&&has(...PICK_VOTERS);
+const pkRound=id=>(S.rounds||[]).find(r=>r.id===id);
+const pkVotes=id=>(S.votes||[]).filter(v=>v.round===id);
+const pkMine=id=>pkVotes(id).find(v=>String(v.email).toLowerCase()===String(U&&U.email||'').toLowerCase());
+function pkTally(id){const T={};pkVotes(id).forEach(v=>splitIds(v.picks).forEach(f=>{(T[f]=T[f]||[]).push(v.name||v.email);}));return T;}
+function renderPick(){const box=$('pkBox');if(!box)return;const R=(S.rounds||[]).filter(r=>r.status!=='Hủy').sort((a,b)=>(a.status==='Đang chọn'?0:1)-(b.status==='Đang chọn'?0:1)||String(b.id).localeCompare(String(a.id)));
+  if(!R.length&&!pkMake()){box.classList.add('hidden');return;}box.classList.remove('hidden');
+  box.innerHTML='<div class="pkhead"><h2>Chọn tranh</h2>'+(pkMake()?'<button class="btn" data-pknew style="padding:8px 13px">+ Đợt chọn tranh</button>':'')+'</div><div class="pkcards">'+
+   R.map(r=>{const vs=pkVotes(r.id),me=pkMine(r.id),cl=r.status!=='Đang chọn',ch=splitIds(r.chosen),hs=(S.photos||[]).filter(p=>String(p.source).endsWith(r.id)).slice(0,4);
+     return'<button class="pkc" data-pkopen="'+h(r.id)+'"><span class="pkcv">'+(hs.length?hs.map(p=>'<img data-th="'+h(p.id)+'" alt="">').join(''):'<i></i><i></i><i></i><i></i>')+'</span><span><b>'+h(r.title)+' '+tag(cl?'Đã chốt '+ch.length+' tranh':'Đang chọn',cl?'ok':'warn')+'</b>'+
+       '<small>'+[r.floor?'Tầng '+h(String(r.floor).replace('+',' + ')):'',h(r.area)].filter(String).join(' · ')+'</small><small>Chọn '+h(r.need)+' tranh'+(r.due&&!cl?' · hạn '+h(r.due):'')+' · '+vs.length+' người đã chọn'+(me&&!cl?' · bạn '+splitIds(me.picks).length+'/'+h(r.need):'')+'</small></span></button>';}).join('')+'</div>';}
+function openPickNew(){const W=$('fdlg');lastFocus=document.activeElement;
+  W.innerHTML='<div style="padding:22px"><div class="row"><h2>Đợt chọn tranh</h2><button class="btn" data-fclose style="padding:7px 12px">Đóng ×</button></div><div class="fgrid" style="margin-top:12px">'+
+   '<label>Tên đợt<input id="pkTitle" value="Chọn tranh trang trí"></label><label>Link thư mục Google Drive<input id="pkFolder" placeholder="https://drive.google.com/drive/folders/…"></label>'+
+   '<label>Tầng<select id="pkFloor"><option value="06+07">06 + 07</option><option value="06">06</option><option value="07">07</option></select></label><label>Khu vực<input id="pkArea" placeholder="Sảnh, phòng làm việc…"></label>'+
+   '<label>Số tranh cần chọn<input id="pkNeed" type="number" min="1" max="50" value="5"></label><label>Hạn chọn<input id="pkDue" placeholder="dd/mm/yyyy"></label>'+
+   '<label class="wide">Ghi chú<input id="pkNote"></label></div><p style="margin-top:12px"><button class="btn primary" data-pksave style="padding:9px 14px">Mở đợt chọn</button></p><div id="pkMsg"></div></div>';
+  W.showModal();}
+async function openPick(id){PK.id=id;PK.seg='all';PK.big=-1;const r=pkRound(id);if(!r)return;const me=pkMine(id);
+  PK.sel=new Set(r.status==='Đang chọn'?splitIds(me&&me.picks):splitIds(r.chosen));
+  const D=$('pkdlg');lastFocus=document.activeElement;D.innerHTML='<div class="pktop"><h2>'+h(r.title)+'</h2><span>Đang tải danh sách tranh…</span><button class="btn" data-pkx>Đóng ×</button></div>';if(!D.open)D.showModal();
+  if(!PK.files[id]){try{const x=await call('pickList',PID,id);if(!x||x.code!==200){D.querySelector('.pktop span').textContent=x&&x.msg||'Không tải được thư mục.';return;}PK.files[id]=x.files;}catch(e){D.querySelector('.pktop span').textContent='Lỗi kết nối: '+e.message;return;}}
+  pkRender();}
+function pkList(){const r=pkRound(PK.id),F=PK.files[PK.id]||[],T=pkTally(PK.id);
+  return PK.seg==='mine'?F.filter(f=>PK.sel.has(f.id)):PK.seg==='hot'?F.filter(f=>T[f.id]).sort((a,b)=>T[b.id].length-T[a.id].length):F;}
+function pkRender(){const D=$('pkdlg'),r=pkRound(PK.id);if(!D.open||!r)return;const F=PK.files[PK.id]||[],T=pkTally(PK.id),open=r.status==='Đang chọn',L=pkList(),win=new Set(splitIds(r.chosen));
+  const n=PK.sel.size,need=Number(r.need)||0,vs=pkVotes(r.id);
+  D.innerHTML='<div class="pktop"><h2>'+h(r.title)+' '+tag(open?'Đang chọn':'Đã chốt',open?'warn':'ok')+'</h2><span class="cnt">'+(open?'Đã chọn '+n+'/'+need:'Chốt '+win.size+' tranh')+'</span><span>'+
+    (open&&pkVoter()?'<button class="btn" data-pkvote>Lưu lựa chọn</button> ':'')+(open&&pkMake()?'<button class="btn primary" data-pkclose'+(n?'':' disabled')+'>Chốt '+n+' tranh</button> ':'')+(!open&&pkMake()?'<button class="btn" data-pkreopen>Mở lại</button> ':'')+
+    '<button class="btn" data-pkx>Đóng ×</button></span></div><div class="pkseg">'+[['all','Tất cả ('+F.length+')'],['mine',(open?'Đang chọn':'Đã chốt')+' ('+n+')'],['hot','Mọi người chọn ('+Object.keys(T).length+')']].map(([k,l])=>'<button data-pkseg="'+k+'" class="'+(PK.seg===k?'on':'')+'">'+h(l)+'</button>').join('')+
+    (vs.length?'<span style="align-self:center;font-size:13px;color:#5d7480;margin-left:6px">'+vs.map(v=>h(v.name||v.email)+' '+splitIds(v.picks).length).join(' · ')+'</span>':'')+'</div><div class="pkgrid">'+
+    (L.length?L.map(f=>{const k=F.indexOf(f),t=T[f.id]||[];return'<div class="pkt'+(PK.sel.has(f.id)?' on':'')+(win.has(f.id)?' win':'')+'"><button class="pki" data-pkt="'+k+'" title="'+h(f.name)+'"><img data-pk="'+h(f.id)+'" alt="'+h(f.name)+'"'+(PK.th[f.id]?' src="'+PK.th[f.id]+'"':'')+'></button><span class="chk">'+(PK.sel.has(f.id)||win.has(f.id)?'✓':'')+'</span>'+
+      '<div class="pkb"><span>'+h(String(f.name).replace(/\.[^.]+$/,''))+'</span>'+(t.length?'<span class="pkv" title="'+h(t.join(', '))+'">★ '+t.length+'</span>':'')+'<button class="pkz" data-pkz="'+k+'" title="Xem lớn">⤢</button></div></div>';}).join(''):'<p style="padding:20px">Chưa có tranh nào trong mục này.</p>')+
+    '</div><div id="pkBig"><div class="lbtop"><span id="pkBigN"></span><button class="lbb" data-pkbigx>Đóng ×</button></div><div class="lbimg"><button class="lbnav" id="pkPrev" data-pkgo="-1">‹</button><img id="pkBigI" alt=""><button class="lbnav" id="pkNext" data-pkgo="1">›</button></div><div id="pkBigM"></div></div>';
+  if(PK.big>=0)pkBig(PK.big);pkHydrate();}
+function pkToggle(f){const r=pkRound(PK.id);if(!r||r.status!=='Đang chọn'||!pkVoter())return false;
+  if(PK.sel.has(f.id))PK.sel.delete(f.id);else{if(PK.sel.size>=Number(r.need)){toast('<p class="msg err">Chỉ chọn tối đa '+h(r.need)+' tranh. Bỏ bớt một tranh trước.</p>');return true;}PK.sel.add(f.id);}return true;}
+function pkBig(k){const F=PK.files[PK.id]||[],f=F[k],r=pkRound(PK.id);if(!f)return;PK.big=k;const B=$('pkBig');B.classList.add('show');const I=$('pkBigI');I.src=PK.full[f.id]||PK.th[f.id]||'';
+  $('pkBigN').textContent=(k+1)+' / '+F.length;$('pkPrev').disabled=k<=0;$('pkNext').disabled=k>=F.length-1;const t=pkTally(PK.id)[f.id]||[];
+  $('pkBigM').innerHTML='<b style="color:#fff">'+h(String(f.name).replace(/\.[^.]+$/,''))+'</b>'+(t.length?'<span>★ '+h(t.join(', '))+'</span>':'')+(r.status==='Đang chọn'&&pkVoter()?'<button class="lbb" data-pkbsel="'+k+'">'+(PK.sel.has(f.id)?'✓ Đã chọn · bỏ chọn':'Chọn tranh này')+'</button>':'');
+  if(!PK.full[f.id])call('pickImg',PID,PK.id,[f.id],'full').then(x=>{if(x&&x.code===200&&x.items[f.id]){PK.full[f.id]=x.items[f.id];if(PK.big===k)I.src=PK.full[f.id];}}).catch(()=>{});}
+let pkT;function pkHydrate(){clearTimeout(pkT);pkT=setTimeout(async()=>{const id=PK.id,miss=[...document.querySelectorAll('#pkdlg img[data-pk]:not([src])')].map(i=>i.dataset.pk).filter(x=>!PK.th[x]&&!PK.pend[x]);
+  const chs=[];for(let k=0;k<miss.length;k+=8)chs.push(miss.slice(k,k+8));let q=0;
+  const one=async ch=>{ch.forEach(x=>PK.pend[x]=1);try{const x=await call('pickImg',PID,id,ch,'thumb');if(x&&x.code===200)Object.assign(PK.th,x.items);}catch(e){}ch.forEach(x=>delete PK.pend[x]);
+    document.querySelectorAll('#pkdlg img[data-pk]:not([src])').forEach(i=>{if(PK.th[i.dataset.pk])i.src=PK.th[i.dataset.pk];});};
+  await Promise.all([0,1,2,3].map(async()=>{while(q<chs.length)await one(chs[q++]);}));},40);}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-pknew],[data-pksave],[data-pkopen],[data-pkx],[data-pkseg],[data-pkt],[data-pkz],[data-pkgo],[data-pkbigx],[data-pkbsel],[data-pkvote],[data-pkclose],[data-pkreopen]');if(!t||!S)return;const d=t.dataset,F=PK.files[PK.id]||[];
+  if(d.pknew!=null){openPickNew();return;}
+  if(d.pksave!=null){const a={title:$('pkTitle').value,folder:$('pkFolder').value,floor:$('pkFloor').value,area:$('pkArea').value,need:$('pkNeed').value,due:$('pkDue').value,note:$('pkNote').value};
+    const r=await act('pickRoundSave',a,'Đang mở thư mục tranh…');if(r.code===200){$('fdlg').close();toast(msg(r));}else $('pkMsg').innerHTML=msg(r);return;}
+  if(d.pkopen){openPick(d.pkopen);return;}
+  if(d.pkx!=null){$('pkdlg').close();return;}
+  if(d.pkseg){PK.seg=d.pkseg;PK.big=-1;pkRender();return;}
+  if(d.pkt!=null){const f=F[+d.pkt];if(!f)return;if(!pkToggle(f)){pkBig(+d.pkt);return;}pkRender();return;}
+  if(d.pkz!=null){pkBig(+d.pkz);return;}
+  if(d.pkgo){pkBig(Math.max(0,Math.min(F.length-1,PK.big+Number(d.pkgo))));return;}
+  if(d.pkbigx!=null){PK.big=-1;$('pkBig').classList.remove('show');pkRender();return;}
+  if(d.pkbsel!=null){const k=+d.pkbsel;if(pkToggle(F[k]))pkBig(k);return;}
+  if(d.pkvote!=null){const r=await act('pickVote',{id:PK.id,picks:[...PK.sel]},'Đang lưu lựa chọn…');toast(msg(r));pkRender();return;}
+  if(d.pkclose!=null){if(!d.sure){d.sure='1';t.textContent='Bấm lần nữa để chốt '+PK.sel.size+' tranh';return;}
+    const r=await act('pickClose',{id:PK.id,picks:[...PK.sel]},'Đang chốt…');toast(msg(r));if(r.code===200)PK.sel=new Set(splitIds(pkRound(PK.id).chosen));pkRender();return;}
+  if(d.pkreopen!=null){const r=await act('pickClose',{id:PK.id,reopen:true},'Đang mở lại…');toast(msg(r));if(r.code===200){const me=pkMine(PK.id);PK.sel=new Set(splitIds(me&&me.picks));}pkRender();return;}});
+document.addEventListener('keydown',e=>{const B=$('pkBig');if(!B||!B.classList.contains('show'))return;if(e.key==='ArrowRight'){pkBig(Math.min((PK.files[PK.id]||[]).length-1,PK.big+1));e.preventDefault();}else if(e.key==='ArrowLeft'){pkBig(Math.max(0,PK.big-1));e.preventDefault();}else if(e.key==='Escape'){e.preventDefault();PK.big=-1;B.classList.remove('show');}});
 load(); // gọi sau cùng: mọi biến của các màn đã khai báo
 </script>

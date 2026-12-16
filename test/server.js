@@ -67,6 +67,23 @@ let pg=ui.photoGet('DEMO',['HA0001','HA0003'],'thumb');ok(pg.code===200&&Buffer.
 pg=ui.photoGet('DEMO',['HA0001'],'full');ok(Buffer.from(pg.items.HA0001.split(',')[1],'base64').toString()==='anh-lon','Tải ảnh lớn khi mở');
 as('nt@2nt.vn');ok(ui.bootstrap('DEMO').state.photos.length===2&&!ui.photoGet('DEMO',['HA0003'],'thumb').items.HA0003,'Nhà thầu không thấy ảnh hạng mục ngoài phạm vi');
 as('gs@vi-du.vn');q=ui.api('photoEdit','DEMO',{id:'HA0002',hide:true});ok(q.result.code===200&&q.state.photos.length===2&&!ui.photoGet('DEMO',['HA0002'],'thumb').items.HA0002,'Ẩn ảnh: không còn hiện, không tải được');}
+// 10c. Chọn tranh: thư mục Drive → từng người chọn → chốt thành ảnh Mẫu duyệt + mốc Vật liệu & mẫu
+{const fo=g.DriveApp.__mkFolder('Tranh');['b-tranh.jpg','a-tranh.jpg','c-tranh.png'].forEach(n=>fo.createFile(g.Utilities.newBlob('img-'+n,/png$/.test(n)?'image/png':'image/jpeg',n)));fo.createFile(g.Utilities.newBlob('x','application/pdf','ghi-chu.pdf'));
+const link='https://drive.google.com/drive/folders/'+fo.getId()+'?usp=sharing';
+as('nt@2nt.vn');ok(ui.api('pickRoundSave','DEMO',{title:'Tranh sảnh',folder:link,need:2}).result.code===403,'Nhà thầu không mở đợt chọn');
+as('qlda@vi-du.vn');ok(ui.api('pickRoundSave','DEMO',{title:'Tranh sảnh',folder:'abc',need:2}).result.code===422,'Link thư mục sai → 422');
+let q=ui.api('pickRoundSave','DEMO',{title:'Tranh sảnh',folder:link,floor:'07',area:'Sảnh',need:2,due:'20/12/2026'});
+ok(q.result.code===200&&q.state.rounds.length===1&&q.state.rounds[0].id==='LC001'&&q.state.mats.some(m=>m.ref==='LC001'&&m.status==='Chờ chọn'),'Mở đợt chọn LC001 + mốc Chờ chọn trong Vật liệu');
+let L=ui.pickList('DEMO','LC001');ok(L.code===200&&L.files.map(f=>f.name).join()==='a-tranh.jpg,b-tranh.jpg,c-tranh.png','Liệt kê đúng 3 tranh (bỏ tệp không phải ảnh), sắp theo tên');
+const [A,B,C]=L.files.map(f=>f.id);let im=ui.pickImg('DEMO','LC001',[A,'lạ'],'thumb');ok(im.code===200&&Object.keys(im.items).join()===A,'Tải ảnh tranh, chặn id ngoài thư mục');
+ok(ui.api('pickVote','DEMO',{id:'LC001',picks:[A,B,C]}).result.code===422,'Chọn quá số tranh → 422');
+q=ui.api('pickVote','DEMO',{id:'LC001',picks:[A,B]});ok(q.result.code===200&&q.state.votes.length===1,'Ban QLDA chọn 2 tranh');
+as('owner@vi-du.vn');q=ui.api('pickVote','DEMO',{id:'LC001',picks:[B]});q=ui.api('pickVote','DEMO',{id:'LC001',picks:[B,C]});ok(q.state.votes.length===2&&q.state.votes.find(v=>v.email==='owner@vi-du.vn').picks===B+','+C,'Chọn lại thì thay phiếu cũ');
+as('gs@vi-du.vn');ok(ui.api('pickClose','DEMO',{id:'LC001',picks:[B]}).result.code===403,'Giám sát không chốt');
+as('qlda@vi-du.vn');q=ui.api('pickClose','DEMO',{id:'LC001',picks:[B,C]});const rd=q.state.rounds[0],last=q.state.mats.filter(m=>m.key===rd.key).pop(),hs=q.state.photos.filter(p=>p.source==='Chọn trên app · LC001');
+ok(q.result.code===200&&rd.status==='Đã chốt'&&last.status==='Đã chốt'&&splitIdsT(last.photos).length===2&&hs.length===2&&hs[0].thumbId===B,'Chốt 2 tranh → 2 ảnh Mẫu duyệt + mốc Đã chốt');
+ok(ui.api('pickVote','DEMO',{id:'LC001',picks:[A]}).result.code===409,'Đã chốt thì không chọn nữa');
+ok(ui.photoGet('DEMO',[hs[0].id],'thumb').items[hs[0].id],'Ảnh tranh đã chốt tải được như ảnh thường');}
 // 11. Trọng số, thêm hạng mục, trình thay đổi ở dự án thật
 as('qlda@vi-du.vn');r=ui.bootstrap();ok(r.pid==='WT0607'&&r.state.objects.length===0,'Mặc định mở dự án thật WT0607 (trống)');
 r=ui.api('addObject','WT0607',{code:'T06-01',name:'Trần thạch cao',area:'Tầng 06',floor:'06',trade:'Hoàn thiện',w:60,plan:20,act:10});
@@ -125,4 +142,5 @@ ok(g.__sheets.SoThayDoi.rows.length===2&&g.__sheets.NhatKy.rows.some(r=>String(r
 as('owner@vi-du.vn');r=ui.api('verifyAudit','DEMO',{});ok(r.result.ok&&r.result.total>10,'Chuỗi nhật ký nguyên vẹn ('+r.result.total+' dòng)');
 const nk=g.__sheets.NhatKy;const ti=nk.rows[0].indexOf('text');nk.rows[3][ti]='sửa lén';
 r=ui.api('verifyAudit','DEMO',{});ok(!r.result.ok,'Sửa lén 1 dòng nhật ký → phát hiện ('+r.result.msg+')');
+function splitIdsT(v){return String(v||'').split(/[,;\s]+/).filter(String);}
 console.log('\nTổng: '+pass+' đạt, '+fail+' lỗi');process.exit(fail?1:0);

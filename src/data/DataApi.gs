@@ -15,7 +15,7 @@ function doPost(e){
     if(!key||req.key!==key)return json_({code:401,msg:'Sai khóa API giữa hai phần.'});
     PUBLIC_VIEW=false;CURRENT_EMAIL='';var who={aud:''};
     if(req.public){ // link xem công khai (không đăng nhập): chỉ được đọc
-      if(['bootstrap','photoGet','fileGet'].indexOf(req.fn)<0)return json_({code:403,msg:'Link xem công khai chỉ để xem.'});
+      if(['bootstrap','photoGet','fileGet','pickList','pickImg'].indexOf(req.fn)<0)return json_({code:403,msg:'Link xem công khai chỉ để xem.'});
       PUBLIC_VIEW=true;
     }else{
       who=verifyIdToken_(req.token,P.getProperty('UI_AUDIENCE'));
@@ -28,6 +28,8 @@ function doPost(e){
       case 'api':out=api(a[0],a[1],a[2]);break;
       case 'fileGet':out=fileGet_(a[0],a[1]);break;
       case 'photoGet':out=photoGet_(a[0],a[1],a[2]);break;
+      case 'pickList':out=pickList_(a[0],a[1]);break;
+      case 'pickImg':out=pickImg_(a[0],a[1],a[2],a[3]);break;
       default:out={code:400,msg:'Lệnh không hợp lệ.'};
     }
   }catch(err){out={code:500,msg:'Lỗi máy chủ dữ liệu: '+err.message};}

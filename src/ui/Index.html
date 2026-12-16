@@ -83,6 +83,23 @@ nav.views .btn.refresh{padding:4px 9px;font-size:15px;line-height:1;background:#
 .mph.cov{gap:4px;margin:0;flex-wrap:nowrap}.mph.cov .ph{width:96px;height:64px}.mph.cov .ph+.ph{width:48px}
 .mph.big .ph{width:300px;height:200px}@media(max-width:700px){.mph.big .ph{width:44vw;height:30vw}}
 .mst{display:flex;gap:2px;margin-top:6px}.mst i{width:15px;height:6px;border-radius:3px;background:#dfe7ea}.mst i.on{background:#0e7c6b}.mst i.cur{background:#e08a1e}.mstl{display:block;margin-top:3px;font-size:12px;color:#40525a}
+.pkhead{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px}.pkhead h2{font-size:18px}
+.pkcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:6px}
+.pkc{background:#fff;border:1px solid #dae3e6;border-radius:12px;padding:14px;display:flex;gap:12px;cursor:pointer;text-align:left;font:inherit;color:inherit}.pkc:hover{border-color:#078779;background:#f1faf8}
+.pkc .pkcv{display:grid;grid-template-columns:repeat(2,44px);grid-auto-rows:44px;gap:3px;flex:none}.pkc .pkcv img{width:44px;height:44px;object-fit:cover;border-radius:6px;background:#eef2f3}
+.pkc .pkcv i{display:block;width:44px;height:44px;border-radius:6px;background:#eef2f3}.pkc b{display:block;margin-bottom:4px}.pkc small{display:block;color:#5d7480;line-height:1.5}
+#pkdlg{margin:0;width:100%;height:100%;max-width:100%;max-height:100%;border:0;border-radius:0;padding:0;background:#f4f7f8;display:none;flex-direction:column}#pkdlg[open]{display:flex}
+.pktop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;background:#103646;color:#fff}.pktop h2{font-size:18px;color:#fff}
+.pktop .btn{padding:8px 13px;color:#103646}.pktop .btn.primary{background:#e08a1e;border-color:#e08a1e;color:#fff}.pktop .btn.primary:hover{background:#c97810}.pktop .cnt{font-weight:600;background:#ffffff1f;border-radius:8px;padding:7px 11px}
+.pkseg{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap}.pkseg button{border:1px solid #dae3e6;background:#fff;border-radius:20px;padding:6px 13px;cursor:pointer;font:inherit;font-size:13px}.pkseg button.on{background:#103646;color:#fff;border-color:#103646}
+.pkgrid{flex:1;overflow:auto;padding:4px 18px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;align-content:start}
+.pkt{background:#fff;border:2px solid transparent;border-radius:12px;overflow:hidden;position:relative}.pkt.on{border-color:#e08a1e}.pkt.win{border-color:#0e7c6b}
+.pkt .pki{display:block;width:100%;aspect-ratio:1/1;border:0;padding:0;background:#eef2f3;cursor:pointer}.pkt .pki img{width:100%;height:100%;object-fit:cover;display:block}
+.pkt .chk{position:absolute;top:8px;left:8px;width:28px;height:28px;border-radius:50%;background:#ffffffd9;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;pointer-events:none}.pkt.on .chk{background:#e08a1e}.pkt.win .chk{background:#0e7c6b}
+.pkt .pkb{display:flex;align-items:center;gap:6px;padding:7px 9px;font-size:12px}.pkt .pkb span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3d5560}
+.pkt .pkv{flex:none!important;background:#fff4e5;color:#a35b00;border-radius:6px;padding:2px 7px;font-weight:600}.pkt .pkz{border:0;background:#eef2f3;border-radius:6px;padding:3px 8px;cursor:pointer;font:inherit}
+#pkBig{position:absolute;inset:0;background:#071a23;color:#dbe8ec;display:none;flex-direction:column;z-index:5}#pkBig.show{display:flex}
+#pkPrev{left:10px}#pkNext{right:10px}#pkBig .lbimg img{max-width:100%;max-height:100%;object-fit:contain}#pkBigM{padding:12px 18px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #matTbl td.mcov{width:210px}
 #matTbl td{vertical-align:top}#matTbl tr.mathist td{background:#f6f9fa;white-space:normal}
 ol.tl{list-style:none;margin:4px 0;padding:0 0 0 14px;border-left:2px solid #c9d6da}
@@ -395,6 +412,7 @@ button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;
 <main id="v-mat" class="hidden">
   <div class="row"><h1>Vật liệu &amp; mẫu</h1></div>
   <div class="kpis" id="matK" style="margin-top:16px;grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+  <div id="pkBox" class="hidden"></div>
   <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap;justify-content:flex-start">
     <select id="matFloor"><option value="">Tất cả tầng</option></select>
     <select id="matCat"><option value="">Mọi loại</option></select>
@@ -440,6 +458,7 @@ button.xed{font:inherit;font-size:13px;border:1px solid #dae3e6;background:#fff;
 
 <dialog id="panel" aria-labelledby="pTitle"></dialog>
 <dialog id="lb" aria-label="Xem ảnh"><div class="lbtop"><span id="lbN"></span><span><button id="lbHide" class="lbb">Ẩn ảnh</button><button class="lbb" data-lbx>Đóng ×</button></span></div><div class="lbimg"><button class="lbnav" id="lbPrev" aria-label="Ảnh trước">‹</button><img id="lbImg" alt=""><button class="lbnav" id="lbNext" aria-label="Ảnh sau">›</button></div><div id="lbMeta"></div></dialog>
+<dialog id="pkdlg" aria-label="Chọn tranh"></dialog>
 <dialog id="fdlg" style="margin:auto;height:auto;width:min(760px,94%);border-radius:14px" aria-label="Biểu mẫu"></dialog>
 <dialog id="wdlg" style="margin:auto;height:auto;width:min(520px,94%);border-radius:14px" aria-label="Trọng số"></dialog>
 

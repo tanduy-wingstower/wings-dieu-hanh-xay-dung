@@ -19,15 +19,15 @@ function makeGas(opts){
   const ss={getSheetByName:n=>sheets[n]||null,insertSheet:n=>(sheets[n]=Sheet(n)),getSheets:()=>Object.values(sheets),deleteSheet:s=>{delete sheets[s.name];},setSpreadsheetTimeZone(){}};
   sheets['Sheet1']=Sheet('Sheet1');
   function Blob(bytes,mime,name){return{getBytes:()=>bytes,getContentType:()=>mime,getName:()=>name,getDataAsString:()=>Buffer.from(bytes.map(b=>b&255)).toString('utf8')};}
-  function File(blob,folder){const id=nid('file');const f={getId:()=>id,getUrl:()=>'https://drive/'+id,setDescription(){},getBlob:()=>f._blob,_blob:blob,getParents:()=>it([folder]),getOwner:()=>({getEmail:()=>OWNER})};files[id]=f;return f;}
+  function File(blob,folder){const id=nid('file');const f={getId:()=>id,getUrl:()=>'https://drive/'+id,setDescription(){},getName:()=>blob.getName(),getMimeType:()=>blob.getContentType(),getSize:()=>blob.getBytes().length,getThumbnail:()=>null,getBlob:()=>f._blob,_blob:blob,getParents:()=>it([folder]),getOwner:()=>({getEmail:()=>OWNER})};files[id]=f;return f;}
   function it(a){let i=0;return{hasNext:()=>i<a.length,next:()=>a[i++]};}
-  function Folder(name){const id=nid('fold');const fo={name,getId:()=>id,kids:[],createFolder(n){const k=Folder(n);fo.kids.push(k);return k;},getFoldersByName:n=>it(fo.kids.filter(k=>k.name===n)),createFile:b=>File(b,fo)};folders[id]=fo;return fo;}
+  function Folder(name){const id=nid('fold');const fo={name,getId:()=>id,kids:[],createFolder(n){const k=Folder(n);fo.kids.push(k);return k;},getFoldersByName:n=>it(fo.kids.filter(k=>k.name===n)),createFile:b=>{const f=File(b,fo);fo.files.push(f);return f;},files:[],getFiles:()=>it(fo.files.slice())};folders[id]=fo;return fo;}
   const root=Folder('Wings - QLCV');files['DB']={getOwner:()=>({getEmail:()=>OWNER}),getParents:()=>it([root])};
   const signed=b=>Array.from(b).map(x=>x>127?x-256:x);
   const tokens={};
   const g={
     SpreadsheetApp:{openById:()=>ss},
-    DriveApp:{getFileById:id=>files[id]||files['DB'],getFolderById:id=>folders[id]},
+    DriveApp:{getFileById:id=>files[id]||files['DB'],getFolderById:id=>folders[id],__mkFolder:n=>Folder(n)},
     Utilities:{DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(a,v)=>signed(crypto.createHash('sha256').update(Buffer.from(v.map(b=>b&255))).digest()),
       newBlob:(s,mime,name)=>Blob(typeof s==='string'?signed(Buffer.from(s,'utf8')):s,mime,name),
       base64Decode:s=>signed(Buffer.from(s,'base64')),base64Encode:b=>Buffer.from(b.map(x=>x&255)).toString('base64'),

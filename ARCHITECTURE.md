@@ -44,6 +44,8 @@ Mọi tab dữ liệu có cột `projectId` (ví dụ `WT0607`). Cột của t�
 | `TienDo` | Lịch: `TONG` + **10 giai đoạn nghiệm thu NT01–NT10**; cột b=gốc, c=hiện hành, a=thực tế (ghi khi nghiệm thu), f=dự báo; số là **ngày thứ mấy tính từ `ganttStart`** | `id` | hạng mục qua `stagesOf()` |
 | `SoThayDoi` | **Sổ thay đổi theo tầng/khu vực** (TD01…) từ mail, biên bản họp | `id` | `obj` (hạng mục, tùy chọn), `boq`, `supersededBy` (TD khác), `mailUrl` |
 | `VatLieu` | **Lịch sử chọn vật liệu, mẫu, màu** (VL001…): mỗi dòng là một mốc của một hạng mục, gom theo `key`; dòng ngày mới nhất là đang áp dụng. Chỉ đọc trên app | `id`, `key` | `ref` (TD/VC), `link` (tài liệu), `photos` (mã HA, cách nhau dấu phẩy → HinhAnh), `stage` (giai đoạn: Đề xuất, Trình mẫu, Duyệt, Mockup, Sản xuất, Lắp đặt, Nghiệm thu; trống = suy từ trạng thái) |
+| `LuaChon` | **Đợt chọn tranh** (LC001…): một thư mục Drive ảnh, số tranh cần chọn, hạn; Chủ đầu tư / Ban QLDA mở và chốt. Mở đợt thêm mốc Chờ chọn vào VatLieu; chốt thêm ảnh Mẫu duyệt (HinhAnh, dùng thẳng tệp trong thư mục) + mốc Đã chốt | `id` | `key` (= key VatLieu), `folderId`, `chosen` (id tệp Drive) |
+| `PhieuChon` | Lựa chọn của từng người trong một đợt (một dòng / người / đợt, chọn lại thì thay) | `round`, `email` | `picks` (id tệp Drive) |
 | `ViecCho` | **Việc đang chờ** (VC01…): ai đang nợ, hạn | `id` | `related` chứa mã TD |
 | `HopDong` | Các điều khoản hợp đồng 2NT | `key` | — |
 | `ChiPhi` | Ngân sách / cam kết / đã trả (đơn vị đồng) | `code` | — |
